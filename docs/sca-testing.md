@@ -32,6 +32,8 @@ The isolated fixture is security_lab/sca-vulnerable-requirements.txt:
 
 OSV records CVE-2021-33503 as affecting urllib3 before 1.26.5. Version 1.26.5 is the fixed version.
 
+The first application audit also identified CVE-2025-71176 in pytest 8.4.2. The project requirement was raised to pytest 9.0.3 or later, the first fixed release. The CI gate remains enabled so future vulnerable resolutions are blocked.
+
 Advisory: https://osv.dev/vulnerability/CVE-2021-33503
 
 The old version is never installed into the application's environment.
@@ -61,3 +63,6 @@ The old version is never installed into the application's environment.
 ## Current scope
 
 requirements.txt currently contains pytest as the direct dependency. pip-audit resolves and checks its transitive dependency tree. The project does not yet declare a third-party application framework or database client in this manifest. GitHub Actions dependencies are monitored separately by Dependabot and pull-request Dependency Review.
+
+
+Additional advisory: https://github.com/advisories/GHSA-6w46-j5rx-g56g
