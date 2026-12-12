@@ -105,6 +105,15 @@ Run the comparison locally after installing Semgrep:
 
     python scripts/verify_api_remediation.py
 
+
+## Phase 6: Dynamic Application Security Testing (DAST)
+
+The CI pipeline starts an intentionally vulnerable API on runner localhost and scans its OpenAPI definition with the official OWASP ZAP Docker image. Runtime probes confirm SQL injection behavior, unauthenticated invoice access, and missing response security headers. ZAP's HTML/JSON reports and a verified assessment are uploaded as the owasp-zap-dast-assessment artifact.
+
+The DAST target binds only to 127.0.0.1:8081, uses synthetic in-memory data, and must never be deployed or exposed. This training job is separate from the production release gate.
+
+See the DAST lab guide in docs/dast-lab.md.
+
 ## Run locally
 
 ```bash
@@ -158,17 +167,22 @@ Open the repository's **Actions** tab, select a run, and download the artifact.
 ├── scripts/
 │   ├── verify_semgrep_lab.py
 │   ├── verify_api_remediation.py
+│   ├── probe_dast_target.py
+│   ├── verify_dast_report.py
 │   └── security_gate.py
 ├── security/
 │   └── gate-policy.json
 ├── security_lab/
 │   ├── api_vulnerable.py
-│   └── api_fixed.py
+│   ├── api_fixed.py
+│   ├── dast_app.py
+│   └── dast-openapi.json
 ├── docs/
 │   ├── architecture.md
 │   ├── security-policy.md
 │   ├── security-gating.md
 │   ├── api-security-remediation-lab.md
+│   ├── dast-lab.md
 │   └── vulnerability-reporting.md
 ├── Dockerfile
 ├── requirements.txt

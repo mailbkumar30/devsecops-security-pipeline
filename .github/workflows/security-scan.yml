@@ -150,3 +150,71 @@ jobs:
         with:
           sarif_file: trivy-image.sarif
         continue-on-error: true
+
+
+  dast:
+    name: DAST - OWASP ZAP API scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Prepare DAST report directory
+        run: mkdir -p reports/dast
+      - name: Start isolated vulnerable API on localhost
+        run: |
+          python -m security_lab.dast_app > reports/dast/target.log 2>&1 &
+          echo $! > reports/dast/target.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8081/health > /dev/null; then
+              echo "DAST training API is ready on localhost."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat reports/dast/target.log
+          exit 1
+      - name: Confirm controlled runtime vulnerabilities
+        run: python scripts/probe_dast_target.py | tee reports/dast/runtime-probes.txt
+      - name: Run OWASP ZAP OpenAPI active scan
+        run: |
+          docker run --rm --network host \
+            -v "$GITHUB_WORKSPACE:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-api-scan.py \
+            -t /zap/wrk/security_lab/dast-openapi.json \
+            -f openapi \
+            -r /zap/wrk/reports/dast/zap-report.html \
+            -J /zap/wrk/reports/dast/zap-report.json \
+            -I -s
+      - name: Validate ZAP report and generate assessment
+        run: |
+          python scripts/verify_dast_report.py \
+            --report reports/dast/zap-report.json \
+            --output-dir reports/dast
+      - name: Upload DAST reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: owasp-zap-dast-assessment
+          path: |
+            reports/dast/zap-report.html
+            reports/dast/zap-report.json
+            reports/dast/dast-assessment.md
+            reports/dast/dast-assessment.json
+            reports/dast/runtime-probes.txt
+            reports/dast/target.log
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop isolated DAST target
+        if: always()
+        run: |
+          if [ -f reports/dast/target.pid ]; then
+            kill "$(cat reports/dast/target.pid)" 2>/dev/null || true
+          fi
