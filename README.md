@@ -46,6 +46,9 @@ flowchart TD
 | Unit tests | pytest | Expected application behaviour |
 | Container scan | Trivy | Vulnerabilities in the built sample image |
 | DAST | OWASP ZAP API Scan | Active testing of the isolated running API described by OpenAPI |
+| SCA | pip-audit + OSV | Known vulnerabilities in direct and transitive Python dependencies |
+| SBOM | CycloneDX | Inventory of third-party components and dependency metadata |
+| PR dependency review | GitHub Dependency Review | Vulnerable dependencies introduced by pull requests |
 | Release gate | Custom Python policy engine | Critical/High block, Medium warn, Low report |
 
 ## Semgrep SAST lab
@@ -119,6 +122,17 @@ The DAST target binds only to 127.0.0.1:8081, uses synthetic in-memory data, and
 
 See the DAST lab guide in docs/dast-lab.md.
 
+
+## Phase 7: Software Composition Analysis (SCA)
+
+The SCA job audits the Python dependency tree in requirements.txt with pip-audit and the OSV vulnerability service, generates a CycloneDX 1.6 JSON SBOM, and publishes a Markdown/JSON assessment.
+
+A separate, non-installed training fixture uses urllib3 1.26.4 to verify detection of CVE-2021-33503. The old package is never added to the application's normal requirements or installed in the CI application environment.
+
+GitHub Dependency Review checks dependency changes in pull requests, while Dependabot proposes weekly updates for Python packages and GitHub Actions.
+
+See the SCA testing guide in docs/sca-testing.md.
+
 ## Run locally
 
 ```bash
@@ -159,6 +173,8 @@ Each successful SAST job publishes a `semgrep-security-assessment` artifact cont
 
 The separate DAST job publishes an `owasp-zap-dast-assessment` artifact containing the ZAP HTML/JSON report, verified Markdown/JSON assessment, runtime-probe results, and target log.
 
+The SCA job publishes an `sca-dependency-assessment` artifact containing the CycloneDX SBOM, pip-audit JSON, known-vulnerable fixture evidence, and Markdown/JSON assessment.
+
 Open the repository's **Actions** tab, select a run, and download the relevant artifact.
 
 ## Repository layout
@@ -166,22 +182,28 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 ```text
 .
 ├── .github/workflows/security-scan.yml
+├── .github/dependabot.yml
 ├── .semgrep/rules.yml
 ├── app/
 ├── tests/
 │   ├── test_main.py
-│   └── test_security_gate.py
+│   ├── test_security_gate.py
+│   └── test_sca_fixture.py
 ├── scripts/
 │   ├── verify_semgrep_lab.py
 │   ├── verify_api_remediation.py
 │   ├── probe_dast_target.py
 │   ├── verify_dast_report.py
+│   ├── verify_sca_fixture.py
+│   ├── generate_sca_report.py
 │   └── security_gate.py
 ├── security/
-│   └── gate-policy.json
+│   ├── gate-policy.json
+│   └── sca-policy.json
 ├── security_lab/
 │   ├── api_vulnerable.py
 │   ├── api_fixed.py
+│   ├── sca-vulnerable-requirements.txt
 │   ├── dast_app.py
 │   └── dast-openapi.json
 ├── docs/
@@ -190,6 +212,7 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 │   ├── security-gating.md
 │   ├── api-security-remediation-lab.md
 │   ├── dast-lab.md
+│   ├── sca-testing.md
 │   └── vulnerability-reporting.md
 ├── Dockerfile
 ├── requirements.txt

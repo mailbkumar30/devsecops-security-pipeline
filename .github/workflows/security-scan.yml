@@ -220,3 +220,80 @@ jobs:
           if [ -f reports/dast/target.pid ]; then
             kill "$(cat reports/dast/target.pid)" 2>/dev/null || true
           fi
+
+
+  sca:
+    name: SCA - Dependency audit and SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Prepare SCA report directory
+        run: mkdir -p reports/sca
+      - name: Install application dependencies in isolated environment
+        run: |
+          python -m venv .sca-app
+          .sca-app/bin/python -m pip install --upgrade pip
+          .sca-app/bin/python -m pip install -r requirements.txt
+      - name: Install pinned SCA tools in separate environment
+        run: |
+          python -m venv .sca-tools
+          .sca-tools/bin/python -m pip install --upgrade pip
+          .sca-tools/bin/python -m pip install pip-audit==2.10.1 cyclonedx-bom==7.6.0
+      - name: Generate CycloneDX SBOM
+        run: |
+          .sca-tools/bin/cyclonedx-py environment .sca-app \
+            --spec-version 1.6 \
+            --output-format JSON \
+            --output-file reports/sca/sbom.cdx.json \
+            --output-reproducible
+      - name: Audit application dependencies against OSV
+        run: |
+          .sca-tools/bin/pip-audit \
+            --requirement requirements.txt \
+            --vulnerability-service osv \
+            --format json \
+            --output reports/sca/pip-audit.json \
+            --progress-spinner off
+      - name: Verify known-vulnerable dependency fixture detection
+        run: |
+          python scripts/verify_sca_fixture.py \
+            --pip-audit .sca-tools/bin/pip-audit \
+            --requirements security_lab/sca-vulnerable-requirements.txt \
+            --report reports/sca/fixture-audit.json \
+            --verification reports/sca/fixture-verification.json
+      - name: Generate SCA assessment
+        run: |
+          python scripts/generate_sca_report.py \
+            --audit reports/sca/pip-audit.json \
+            --sbom reports/sca/sbom.cdx.json \
+            --fixture reports/sca/fixture-verification.json \
+            --output-dir reports/sca
+      - name: Upload SCA evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: sca-dependency-assessment
+          path: reports/sca/
+          if-no-files-found: warn
+          retention-days: 30
+
+  dependency-review:
+    name: PR dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        with:
+          fail-on-severity: moderate
