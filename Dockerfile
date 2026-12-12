@@ -12,7 +12,7 @@ RUN set -eux; \
     python -m pip install --no-cache-dir --upgrade "pip==26.3.1" "setuptools==84.2.1"; \
     python -m pip --version; \
     python -m pip show setuptools; \
-    python -c 'import importlib.metadata as m, shutil; expected = "84.2.1"; stale = [d for d in m.distributions() if (d.metadata.get("Name") or "").lower() == "setuptools" and d.version != expected]; [shutil.rmtree(d._path) for d in stale]; current = [d for d in m.distributions() if (d.metadata.get("Name") or "").lower() == "setuptools"]; assert len(current) == 1 and current[0].version == expected, [(d.version, str(d._path)) for d in current]; print("Verified single setuptools distribution:", current[0].version)'
+    python -c 'import pathlib, site, shutil; expected = "setuptools-84.2.1.dist-info"; roots = [pathlib.Path(p) for p in site.getsitepackages()]; stale = [p for root in roots for pattern in ("setuptools-*.dist-info", "setuptools*.egg-info") for p in root.glob(pattern) if p.name != expected]; [shutil.rmtree(p) if p.is_dir() else p.unlink() for p in stale]; remaining = [p.name for root in roots for p in root.glob("setuptools-*.dist-info")]; assert remaining == [expected], remaining; print("Verified setuptools metadata:", remaining[0])'
 
 WORKDIR /app
 
