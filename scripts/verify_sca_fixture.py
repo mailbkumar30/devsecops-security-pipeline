@@ -24,6 +24,7 @@ def dependency_entries(report: Any) -> list[dict[str, Any]]:
 
 def find_expected_vulnerability(report: Any) -> list[dict[str, str]]:
     matches = []
+    seen: set[tuple[str, str, str]] = set()
     for dependency in dependency_entries(report):
         if str(dependency.get("name", "")).lower() != EXPECTED_PACKAGE:
             continue
@@ -35,6 +36,10 @@ def find_expected_vulnerability(report: Any) -> list[dict[str, str]]:
             identifiers = {str(vulnerability.get("id", ""))}
             identifiers.update(str(item) for item in vulnerability.get("aliases", []) or [])
             if EXPECTED_CVE in identifiers:
+                match_key = (EXPECTED_PACKAGE, EXPECTED_VERSION, EXPECTED_CVE)
+                if match_key in seen:
+                    continue
+                seen.add(match_key)
                 matches.append({
                     "package": EXPECTED_PACKAGE,
                     "version": EXPECTED_VERSION,

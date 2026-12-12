@@ -66,3 +66,15 @@ def test_sca_assessment_blocks_when_application_has_vulnerability():
          "expected_version": "1.26.4", "expected_cve": EXPECTED_CVE},
     )
     assert result["status"] == "FAIL"
+
+
+def test_duplicate_advisory_records_are_deduplicated():
+    vuln = {
+        "id": "PYSEC-2021-108",
+        "aliases": [EXPECTED_CVE],
+        "fix_versions": ["1.26.5"],
+    }
+    report = [
+        {"name": "urllib3", "version": "1.26.4", "vulns": [vuln, dict(vuln)]}
+    ]
+    assert len(find_expected_vulnerability(report)) == 1
