@@ -182,6 +182,8 @@ jobs:
           exit 1
       - name: Confirm controlled runtime vulnerabilities
         run: python scripts/probe_dast_target.py | tee reports/dast/runtime-probes.txt
+      - name: Make DAST report directory writable for the ZAP container user
+        run: chmod 777 reports/dast
       - name: Run OWASP ZAP OpenAPI active scan
         run: |
           docker run --rm --network host \

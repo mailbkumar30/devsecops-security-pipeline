@@ -52,6 +52,7 @@ def test_zap_report_fails_when_required_header_alert_is_missing():
 
     result = verify_report(report)
     assert result["status"] == "FAIL"
+    assert result["checks"]["zap_detected_sql_injection"]
     assert not result["checks"]["missing_x_content_type_options_alert_detected"]
 
 
@@ -81,3 +82,21 @@ def test_probe_url_is_hard_limited_to_local_training_api():
     with pytest.raises(ValueError, match="Safety guard"):
         run_probes("https://example.com")
     assert EXPECTED_BASE_URL == "http://127.0.0.1:8081"
+
+
+def test_zap_report_fails_when_sql_injection_alert_is_missing():
+    report = {
+        "site": [{
+            "@host": "127.0.0.1",
+            "@port": "8081",
+            "alerts": [{
+                "pluginId": "10021",
+                "alert": "X-Content-Type-Options Header Missing",
+                "riskdesc": "Low",
+                "instances": [{}],
+            }],
+        }]
+    }
+    result = verify_report(report)
+    assert result["status"] == "FAIL"
+    assert not result["checks"]["zap_detected_sql_injection"]

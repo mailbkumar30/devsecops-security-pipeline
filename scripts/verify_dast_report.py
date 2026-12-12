@@ -69,6 +69,7 @@ def verify_report(report: dict[str, Any]) -> dict[str, Any]:
     checks = {
         "report_contains_only_expected_local_target": bool(scoped_sites) and len(scoped_sites) == len(sites),
         "zap_returned_at_least_one_alert": bool(alerts),
+        "zap_detected_sql_injection": sql_injection_found,
         "missing_x_content_type_options_alert_detected": passive_header_found,
     }
     return {
@@ -140,7 +141,7 @@ def write_reports(output_dir: Path, result: dict[str, Any]) -> tuple[Path, Path]
             "",
             "## Runtime security observations",
             "",
-            f"- SQL injection alert from ZAP active rule 40018: **{'detected' if result['sql_injection_alert_detected_by_zap'] else 'not confirmed by ZAP'}**.",
+            f"- SQL injection alert from ZAP active rule 40018: **{'detected' if result['sql_injection_alert_detected_by_zap'] else 'not detected'}**.",
             "- The companion localhost-only probe independently checks SQL injection behavior, unauthenticated invoice access, and missing security headers.",
             "",
             "## Scope and limitations",

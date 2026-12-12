@@ -21,7 +21,7 @@ The target is a deliberately vulnerable API in security_lab/dast_app.py. It bind
 2. The OpenAPI definition in security_lab/dast-openapi.json describes only the local API.
 3. A read-only runtime probe confirms the deliberately vulnerable behavior using synthetic in-memory records.
 4. The official OWASP ZAP Docker image runs zap-api-scan.py against the OpenAPI definition. ZAP imports the API and performs an API-tuned active scan.
-5. ZAP emits HTML and JSON reports. The report verifier confirms that the report covers only 127.0.0.1:8081 and contains the expected X-Content-Type-Options alert (plugin ID 10021).
+5. ZAP emits HTML and JSON reports. The report verifier confirms that the report covers only 127.0.0.1:8081 and contains both the SQL Injection alert (plugin ID 40018) and the expected X-Content-Type-Options alert (plugin ID 10021). The report directory is made writable for ZAP's unprivileged container user before the scan.
 6. CI uploads the HTML/JSON reports as a workflow artifact.
 
 ZAP's API scan is an active scan. It is intentionally scoped to this disposable local target only. ZAP documentation: https://www.zaproxy.org/docs/docker/api-scan/.
