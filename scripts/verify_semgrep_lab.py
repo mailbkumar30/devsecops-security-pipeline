@@ -317,8 +317,11 @@ def main() -> int:
         return 1
 
     print("PASS: safer comparison examples produced no findings from the lab rules.")
+    output_dir = (
+        args.output_dir if args.output_dir.is_absolute() else ROOT / args.output_dir
+    )
     json_path, markdown_path = write_report(
-        args.output_dir, vulnerable_findings, fixed_findings
+        output_dir, vulnerable_findings, fixed_findings
     )
     print(f"PASS: generated JSON report: {json_path.relative_to(ROOT)}")
     print(f"PASS: generated Markdown report: {markdown_path.relative_to(ROOT)}")
