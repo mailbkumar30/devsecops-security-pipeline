@@ -11,7 +11,8 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*; \
     python -m pip install --no-cache-dir --upgrade "pip==26.3.1" "setuptools==84.2.1"; \
     python -m pip --version; \
-    python -m pip show setuptools
+    python -m pip show setuptools; \
+    python -c 'import importlib.metadata as m, shutil; expected = "84.2.1"; stale = [d for d in m.distributions() if (d.metadata.get("Name") or "").lower() == "setuptools" and d.version != expected]; [shutil.rmtree(d._path) for d in stale]; current = [d for d in m.distributions() if (d.metadata.get("Name") or "").lower() == "setuptools"]; assert len(current) == 1 and current[0].version == expected, [(d.version, str(d._path)) for d in current]; print("Verified single setuptools distribution:", current[0].version)'
 
 WORKDIR /app
 
