@@ -1,0 +1,26 @@
+{
+  "policy_name": "Python Dependency SCA Policy",
+  "policy_version": "1.0",
+  "scan_targets": [
+    "requirements.txt"
+  ],
+  "vulnerability_service": "OSV",
+  "baseline_action": "BLOCK",
+  "fail_on_any_known_vulnerability": true,
+  "sbom_format": "CycloneDX JSON",
+  "sbom_specification": "1.6",
+  "scanner_versions": {
+    "pip_audit": "2.10.1",
+    "cyclonedx_bom": "7.6.0",
+    "dependency_review_action": "5.0.0"
+  },
+  "training_fixture": {
+    "manifest": "security_lab/sca-vulnerable-requirements.txt",
+    "package": "urllib3",
+    "version": "1.26.4",
+    "expected_cve": "CVE-2021-33503",
+    "expected_fixed_version": "1.26.5",
+    "install_into_application_environment": false
+  },
+  "note": "The application audit must be clean; the isolated fixture must produce the expected advisory detection. Scanner tools are not included in the application SBOM."
+}
