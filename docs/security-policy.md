@@ -10,7 +10,7 @@
 
 ## Release gate
 
-The release gate is implemented in `scripts/security_gate.py` and configured by `security/gate-policy.json`.
+The Phase 4 Semgrep classifier is implemented in `scripts/security_gate.py` and configured by `security/gate-policy.json`. The authoritative aggregate decision is implemented in `scripts/unified_security_gate.py` and configured by `security/unified-release-policy.json`.
 
 | Severity | Action |
 |---|---|
@@ -36,8 +36,8 @@ The deployable application source under `app/` is scanned for the release decisi
 
 ## Exceptions
 
-Any future gate exception must identify the finding, business justification, compensating control, owner, approver, creation date, and expiry/review date. Exceptions should be narrow and time-bound. This repository does not yet implement an automated exception registry.
+Gate exceptions are managed through `security/release-exceptions.json`. Each entry is exact-match by scanner and finding ID, further narrowed by package or path, and requires business justification, compensating control, owner, approver, creation date and expiry date. The maximum duration is 90 days. Gitleaks secrets, missing evidence, required-job failures and failed container baseline comparisons cannot be excepted.
 
 ## Current coverage
 
-The current release gate evaluates Semgrep SARIF. Gitleaks and Trivy scans run in parallel as independent reporting jobs; they are not yet normalized into this same policy engine.
+The Unified security release gate normalizes production Semgrep SARIF, Gitleaks SARIF, Python pip-audit JSON, Trivy filesystem JSON and Trivy container JSON into one PASS/WARN/BLOCK decision. The intentionally vulnerable DAST target remains validation-only and is excluded from release findings. The container remediation baseline comparison and required workflow outcomes are additional mandatory controls.

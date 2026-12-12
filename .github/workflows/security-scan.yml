@@ -29,7 +29,7 @@ jobs:
         run: python -m pytest -q
 
   sast:
-    name: SAST and release security gate
+    name: SAST and Semgrep policy assessment
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -59,12 +59,13 @@ jobs:
         run: python scripts/verify_semgrep_lab.py --output-dir reports
       - name: Verify API findings are blocked before fix and pass after fix
         run: python scripts/verify_api_remediation.py --output-dir reports/api-remediation
-      - name: Enforce release security policy
+      - name: Evaluate Semgrep policy (diagnostic; aggregate gate is authoritative)
         run: |
           python scripts/security_gate.py \
             --sarif reports/production-semgrep.sarif \
             --policy security/gate-policy.json \
             --output-dir reports/gate
+        continue-on-error: true
       - name: Upload production Semgrep findings to GitHub Code Scanning
         if: always() && hashFiles('reports/production-semgrep.sarif') != ''
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
@@ -100,6 +101,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "true"
+        continue-on-error: true
 
   filesystem-scan:
     name: Filesystem and dependency scan - Trivy
@@ -119,12 +122,31 @@ jobs:
           output: trivy-fs.sarif
           exit-code: "0"
           scanners: vuln,secret,misconfig
+      - name: Generate full Trivy filesystem JSON for unified gate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: json
+          output: trivy-fs.json
+          exit-code: "0"
+          scanners: vuln,secret,misconfig
       - name: Upload Trivy filesystem findings to GitHub Code Scanning
         if: always() && hashFiles('trivy-fs.sarif') != ''
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: trivy-fs.sarif
         continue-on-error: true
+      - name: Upload Trivy filesystem evidence for aggregate gate
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: filesystem-security-assessment
+          path: |
+            trivy-fs.sarif
+            trivy-fs.json
+          if-no-files-found: warn
+          retention-days: 30
 
   container-scan:
     name: Chainguard runtime image remediation, SCA and SBOM - Trivy
@@ -207,6 +229,7 @@ jobs:
             --sbom reports/container/image-sbom.cdx.json \
             --policy security/container-remediation-policy.json \
             --output-dir reports/container
+        continue-on-error: true
       - name: Upload container remediation, SCA and SBOM evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -328,6 +351,7 @@ jobs:
             --format json \
             --output reports/sca/pip-audit.json \
             --progress-spinner off
+        continue-on-error: true
       - name: Verify known-vulnerable dependency fixture detection
         run: |
           python scripts/verify_sca_fixture.py \
@@ -342,12 +366,95 @@ jobs:
             --sbom reports/sca/sbom.cdx.json \
             --fixture reports/sca/fixture-verification.json \
             --output-dir reports/sca
+        continue-on-error: true
       - name: Upload SCA evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: sca-dependency-assessment
           path: reports/sca/
+          if-no-files-found: warn
+          retention-days: 30
+
+  unified-release-gate:
+    name: Unified security release gate
+    needs:
+      - tests
+      - sast
+      - secret-scan
+      - filesystem-scan
+      - container-scan
+      - dast
+      - sca
+      - dependency-review
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Prepare evidence and report directories
+        run: mkdir -p evidence/semgrep evidence/gitleaks evidence/sca evidence/filesystem evidence/container reports/unified-gate
+      - name: Download production Semgrep evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: semgrep-security-assessment
+          path: evidence/semgrep
+      - name: Download Gitleaks SARIF evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gitleaks-results.sarif
+          path: evidence/gitleaks
+      - name: Download Python SCA evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sca-dependency-assessment
+          path: evidence/sca
+      - name: Download Trivy filesystem evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: filesystem-security-assessment
+          path: evidence/filesystem
+      - name: Download Trivy container and remediation evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: container-image-sca-assessment
+          path: evidence/container
+      - name: Evaluate unified security release policy
+        env:
+          JOB_RESULTS: >-
+            {"tests":"${{ needs.tests.result }}","sast":"${{ needs.sast.result }}","secret_scan":"${{ needs['secret-scan'].result }}","filesystem_scan":"${{ needs['filesystem-scan'].result }}","container_scan":"${{ needs['container-scan'].result }}","dast":"${{ needs.dast.result }}","sca":"${{ needs.sca.result }}","dependency_review":"${{ needs['dependency-review'].result }}"}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python scripts/unified_security_gate.py \
+            --evidence-dir evidence \
+            --policy security/unified-release-policy.json \
+            --exceptions security/release-exceptions.json \
+            --jobs-json "$JOB_RESULTS" \
+            --event-name "$EVENT_NAME" \
+            --output-dir reports/unified-gate
+      - name: Upload unified release decision and evidence summary
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: unified-security-release-decision
+          path: reports/unified-gate/
           if-no-files-found: warn
           retention-days: 30
 

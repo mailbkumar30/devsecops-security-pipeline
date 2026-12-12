@@ -19,11 +19,11 @@ The project is being built incrementally across the software lifecycle. The stat
 | Develop | Implemented | Semgrep SAST, Gitleaks, secure coding/remediation labs, pytest | Expand secure design and code review controls |
 | Build | Implemented | Docker build, Python SCA, Trivy filesystem/image scans, CycloneDX SBOM | Image signing, provenance attestations and digest-pinned inputs |
 | Verify | Implemented | Unit tests, OWASP ZAP DAST, API runtime probes, container runtime smoke test, scan comparison | Broader authenticated and integration testing |
-| Release | Partial | Semgrep-focused release gate and a separate container remediation comparison gate | Unified decision across SAST, secrets, SCA, and container findings; reviewed exceptions |
+| Release | Partial | Unified CI release decision across Semgrep, Gitleaks, Python SCA, Trivy filesystem and container scans; time-bound exceptions | Configure branch protection to require the gate, add formal release approvals and artifact provenance |
 | Deploy | Planned | No deployment pipeline yet | Staging/production deployment, approvals, deployment policy and rollback |
 | Operate and monitor | Planned | No production runtime monitoring yet | Runtime telemetry, alerting, incident response, patch and vulnerability management |
 
-A green workflow means the configured checks passed. It does not prove that the application or image is vulnerability-free. The custom release gate currently evaluates Semgrep SARIF; the container remediation comparison is an additional, separate check and does not yet aggregate every scanner into one release decision.
+A green workflow means the configured checks passed; it does not prove that the application or image is vulnerability-free. The final Unified security release gate now aggregates the production scanner evidence and required job results. The earlier Semgrep-only gate remains a diagnostic policy report, while the container baseline comparison is a required input to the aggregate decision. GitHub branch protection must still be configured to require the Unified security release gate status check before merges are technically enforced.
 
 
 ## Architecture
@@ -31,27 +31,27 @@ A green workflow means the configured checks passed. It does not prove that the 
 ```mermaid
 flowchart TD
     A[Developer push / pull request] --> B[GitHub Actions]
-    B --> C[Python tests]
-    B --> D[Production Semgrep scan: app/]
-    B --> E[Training lab scan: security_lab/]
-    B --> F[Gitleaks secret scan]
-    B --> G[Trivy filesystem scan]
-    B --> H[Trivy container scan]
-    B --> I[DAST: localhost API + OWASP ZAP]
-    D --> J[Policy-based release gate]
-    E --> J[Training fixture verification]
-    I --> K[DAST HTML/JSON report]
-    D --> J[Policy-based release gate]
-    J --> L[Gate report and CI decision]
-    E --> M[SAST vulnerability report]
-    F --> N[Workflow results]
-    G --> N
-    H --> H1[Container JSON + CycloneDX assessment]
-    H1 --> N
-    C --> N
-    K --> N
-    L --> N
-    M --> N
+    B --> C[Unit tests]
+    B --> D[Production Semgrep SAST]
+    B --> E[Gitleaks full-history scan]
+    B --> F[Trivy filesystem scan]
+    B --> G[Trivy container scan + SBOM]
+    B --> H[Python dependency SCA]
+    B --> I[OWASP ZAP DAST training target]
+    D --> J[Production SARIF]
+    E --> K[Gitleaks SARIF]
+    F --> L[Trivy filesystem JSON]
+    G --> M[Container JSON + CycloneDX + baseline comparison]
+    H --> N[pip-audit JSON]
+    C --> R[Unified security release gate]
+    J --> R
+    K --> R
+    L --> R
+    M --> R
+    N --> R
+    I -. validation job must succeed .-> R
+    R --> S[PASS / WARN / BLOCK decision]
+    S --> T[Unified release assessment artifact]
 ```
 
 ## Security controls
@@ -67,7 +67,7 @@ flowchart TD
 | SCA | pip-audit + OSV | Known vulnerabilities in direct and transitive Python dependencies |
 | SBOM | CycloneDX + Trivy | Python environment SBOM and built-container image SBOM |
 | PR dependency review | GitHub Dependency Review | Vulnerable dependencies introduced by pull requests |
-| Release gate | Custom Python policy engine | Critical/High block, Medium warn, Low report |
+| Release gate | Unified custom Python policy engine | Aggregates Semgrep, Gitleaks, pip-audit, Trivy filesystem/container results and required job outcomes |
 
 ## Semgrep SAST lab
 
@@ -155,7 +155,7 @@ See the SCA testing guide in docs/sca-testing.md.
 
 The container job now generates a full Trivy JSON vulnerability report for operating-system and language-specific packages, alongside a CycloneDX SBOM for the built image. A Python report generator validates both inputs and publishes Markdown/JSON summaries with package-class and severity counts.
 
-The existing SARIF upload to GitHub Code Scanning remains. Container findings are report-only and are not yet integrated into the custom Semgrep release gate. The artifact is named `container-image-sca-assessment`.
+The existing SARIF upload to GitHub Code Scanning remains. Phase 8 creates the container scan and SBOM evidence; Phase 10 consumes the Trivy JSON and container remediation comparison in the unified release decision. The artifact is named `container-image-sca-assessment`.
 
 See the [container image SCA guide](docs/container-image-sca.md) and [container SCA policy](security/container-sca-policy.json).
 
@@ -165,7 +165,7 @@ Phase 9 uses the actual pre-remediation Trivy scan as a historical baseline. The
 
 The Dockerfile now uses Chainguard's minimal `cgr.dev/chainguard/python:latest` runtime. Its documented runtime variant is non-root (UID 65532) and omits shells and package managers; the application needs only Python's standard library. CI verifies that pip and setuptools are absent from the CycloneDX SBOM. CI builds with `docker build --pull`, smoke-tests `GET /health` inside the container, scans the rebuilt image, regenerates the CycloneDX SBOM, and compares findings against the saved baseline.
 
-The container-specific comparison fails for newly introduced High/Critical findings, an increase in combined High/Critical findings, no net reduction in total findings, or pip/setuptools components in the runtime image SBOM. It does not require zero findings and does not replace the Semgrep-focused release gate.
+The container-specific comparison fails for newly introduced High/Critical findings, an increase in combined High/Critical findings, no net reduction in total findings, or pip/setuptools components in the runtime image SBOM. It does not require zero findings. Phase 10 now consumes this comparison as one required input to the unified release decision.
 
 ### Latest verification evidence (12 December 2026)
 
@@ -188,9 +188,37 @@ These are scan-time results, not a guarantee that the image is vulnerability-fre
 
 See the [container remediation guide](docs/container-remediation.md) and [remediation policy](security/container-remediation-policy.json).
 
+## Phase 10: Unified security release gate
+
+Phase 10 adds a final aggregation job that consumes evidence from the production Semgrep scan, Gitleaks full-history scan, Python pip-audit, Trivy filesystem scan, and Trivy container scan. It also requires the container remediation baseline comparison to pass and checks the outcome of the unit-test, SAST, secret-scan, filesystem, container, DAST-validation and SCA jobs. GitHub Dependency Review must pass on pull requests; it is skipped on direct pushes.
+
+The aggregate policy is defined in `security/unified-release-policy.json` and implemented by `scripts/unified_security_gate.py`.
+
+| Condition | Decision |
+|---|---|
+| Critical or High finding | BLOCK |
+| Medium finding | WARN; continue by default |
+| Low finding | Informational |
+| Unknown / unclassified severity | BLOCK (fail closed) |
+| Any known Python dependency vulnerability | BLOCK |
+| Any Gitleaks or Trivy secret finding | BLOCK |
+| Missing or malformed required evidence | BLOCK |
+| Failed container remediation comparison | BLOCK |
+
+The intentionally vulnerable DAST target is still required to pass its validation job, but its expected training findings are excluded from release findings. The `security_lab/` and `tests/` paths are excluded from Trivy filesystem release findings; Gitleaks still scans Git history.
+
+### Time-bound exceptions
+
+The initial registry in `security/release-exceptions.json` is empty. An exception must match one scanner and finding ID, with an exact package or path scope. It requires a business justification, compensating control, owner, approver, creation date and expiry date, and cannot exceed 90 days. Gitleaks secrets, missing evidence, failed required jobs and failed container baseline comparisons cannot be excepted. Expired exceptions no longer suppress findings.
+
+### Required checks and remaining setup
+
+The workflow publishes the `unified-security-release-decision` artifact with Markdown and JSON reports. The final job is named **Unified security release gate**. To make it a merge control rather than only a CI result, configure the repository's branch protection/ruleset to require that exact status check. That repository setting is not changed by this code commit.
+
+See the [unified release gate guide](docs/unified-release-gate.md), [policy](security/unified-release-policy.json), and [exception registry](security/release-exceptions.json).
+
 ## Remaining lifecycle roadmap
 
-- **Phase 10 — Unified security release decision:** consolidate Semgrep, Gitleaks, Python SCA, and Trivy evidence with severity policy, documented exceptions and expiry.
 - **Phase 11 — Supply-chain security:** review and pin build inputs, sign container images, and produce provenance/attestations.
 - **Phase 12 — Secure deployment:** add staging deployment, environment approval, deployment checks and rollback.
 - **Phase 13 — Runtime security:** add monitoring, alerting, continuous vulnerability assessment and incident response.
@@ -242,6 +270,8 @@ The SCA job publishes an `sca-dependency-assessment` artifact containing the Pyt
 
 The container job publishes a `container-image-sca-assessment` artifact containing the image CycloneDX SBOM, full Trivy JSON scan, existing SARIF output, container assessment, and before/after remediation comparison.
 
+The final gate publishes a `unified-security-release-decision` artifact containing the aggregate Markdown/JSON decision, scanner summaries, job outcomes, finding actions, and exception application details.
+
 Open the repository's **Actions** tab, select a run, and download the relevant artifact.
 
 ## Repository layout
@@ -257,7 +287,8 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 │   ├── test_security_gate.py
 │   ├── test_sca_fixture.py
 │   ├── test_container_assessment.py
-│   └── test_container_scan_comparison.py
+│   ├── test_container_scan_comparison.py
+│   └── test_unified_security_gate.py
 ├── scripts/
 │   ├── verify_semgrep_lab.py
 │   ├── verify_api_remediation.py
@@ -267,13 +298,16 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 │   ├── generate_sca_report.py
 │   ├── generate_container_assessment.py
 │   ├── compare_container_scans.py
+│   ├── unified_security_gate.py
 │   └── security_gate.py
 ├── security/
 │   ├── gate-policy.json
 │   ├── sca-policy.json
 │   ├── container-sca-policy.json
 │   ├── container-remediation-policy.json
-│   └── container-scan-baseline.json
+│   ├── container-scan-baseline.json
+│   ├── unified-release-policy.json
+│   └── release-exceptions.json
 ├── security_lab/
 │   ├── api_vulnerable.py
 │   ├── api_fixed.py
@@ -289,6 +323,7 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 │   ├── sca-testing.md
 │   ├── container-image-sca.md
 │   ├── container-remediation.md
+│   ├── unified-release-gate.md
 │   └── vulnerability-reporting.md
 ├── Dockerfile
 ├── requirements.txt
@@ -298,7 +333,7 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 ## Limitations
 
 - A scanner finding is a lead for investigation, not automatically a confirmed exploitable vulnerability.
-- The custom release gate evaluates Semgrep SARIF only. Gitleaks and Python SCA remain separate checks; the container remediation comparison is a distinct container-specific gate, not a unified multi-scanner release decision.
+- The Semgrep-only report remains a scanner-specific assessment. The Unified security release gate aggregates Semgrep, Gitleaks, Python SCA and Trivy evidence; the container baseline comparison is also required. Branch protection must be configured separately to require the aggregate status check.
 - Rule overrides and severity thresholds require review and should not be weakened merely to obtain a green build.
 - Validate reachability, input control, runtime context, and business impact before final risk acceptance.
 - Deployment and runtime monitoring stages are not yet implemented; see the lifecycle roadmap above.

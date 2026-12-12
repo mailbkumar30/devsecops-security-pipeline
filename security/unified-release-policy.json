@@ -1,0 +1,90 @@
+{
+  "policy_name": "Unified DevSecOps Security Release Policy",
+  "policy_version": "1.0",
+  "description": "Aggregate production SAST, secret detection, Python dependency SCA, Trivy filesystem and container findings into one fail-closed release decision.",
+  "severity_actions": {
+    "CRITICAL": "BLOCK",
+    "HIGH": "BLOCK",
+    "MEDIUM": "WARN",
+    "LOW": "INFO",
+    "UNKNOWN": "BLOCK",
+    "UNCLASSIFIED": "BLOCK"
+  },
+  "fail_on_warning": false,
+  "required_jobs": [
+    "tests",
+    "sast",
+    "secret_scan",
+    "filesystem_scan",
+    "container_scan",
+    "dast",
+    "sca"
+  ],
+  "required_evidence": {
+    "semgrep": "semgrep/production-semgrep.sarif",
+    "gitleaks": "gitleaks/*/results.sarif",
+    "python_sca": "sca/pip-audit.json",
+    "trivy_filesystem": "filesystem/trivy-fs.json",
+    "trivy_container": "container/**/trivy-image.json",
+    "container_remediation_comparison": "container/**/container-remediation-comparison.json"
+  },
+  "python_sca_action": "BLOCK_ON_ANY_KNOWN_VULNERABILITY",
+  "gitleaks_action": "BLOCK_ON_ANY_SECRET",
+  "container_remediation_comparison": {
+    "required": true,
+    "must_return": "PASS",
+    "exceptions_allowed": false
+  },
+  "excluded_filesystem_paths": [
+    "security_lab/",
+    "tests/"
+  ],
+  "semgrep_classification_policy": {
+    "policy_name": "Semgrep severity classification",
+    "policy_version": "1.0",
+    "blocking_severities": [
+      "CRITICAL",
+      "HIGH"
+    ],
+    "warning_severities": [
+      "MEDIUM"
+    ],
+    "informational_severities": [
+      "LOW"
+    ],
+    "unclassified_action": "BLOCK",
+    "fail_on_warning": false,
+    "score_bands": {
+      "critical_min": 9,
+      "high_min": 7,
+      "medium_min": 4
+    },
+    "sarif_level_mapping": {
+      "error": "HIGH",
+      "warning": "MEDIUM",
+      "note": "LOW"
+    },
+    "rule_severity_overrides": {
+      "python-dangerous-eval": "HIGH",
+      "python-shell-true": "HIGH",
+      "python-unsafe-pickle": "HIGH",
+      "python-weak-md5": "MEDIUM",
+      "api-sql-injection": "HIGH",
+      "api-hardcoded-api-key": "HIGH",
+      "api-broken-object-authorization": "HIGH"
+    }
+  },
+  "exception_controls": {
+    "require_justification": true,
+    "require_compensating_control": true,
+    "require_owner_and_approver": true,
+    "require_creation_and_expiry_dates": true,
+    "maximum_duration_days": 90,
+    "exact_finding_match_only": true,
+    "gitleaks_secrets_exceptionable": false,
+    "missing_evidence_exceptionable": false,
+    "job_failure_exceptionable": false,
+    "container_comparison_exceptionable": false
+  },
+  "note": "This is the portfolio project's release policy, not a universal industry threshold. A warning does not block by default. Findings and exceptions must be reviewed; branch protection should require the Unified security release gate status check before merging."
+}
