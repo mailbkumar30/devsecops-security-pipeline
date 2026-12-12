@@ -20,16 +20,20 @@ flowchart TD
     B --> F[Gitleaks secret scan]
     B --> G[Trivy filesystem scan]
     B --> H[Trivy container scan]
-    D --> I[Policy-based release gate]
+    B --> I[DAST: localhost API + OWASP ZAP]
+    D --> J[Policy-based release gate]
     E --> J[Training fixture verification]
-    I --> K[Gate report and CI decision]
-    J --> L[SAST vulnerability report]
-    F --> M[Workflow results]
-    G --> M
-    H --> M
-    C --> M
-    K --> M
-    L --> M
+    I --> K[DAST HTML/JSON report]
+    D --> J[Policy-based release gate]
+    J --> L[Gate report and CI decision]
+    E --> M[SAST vulnerability report]
+    F --> N[Workflow results]
+    G --> N
+    H --> N
+    C --> N
+    K --> N
+    L --> N
+    M --> N
 ```
 
 ## Security controls
@@ -41,6 +45,7 @@ flowchart TD
 | Dependency / filesystem scan | Trivy | Known vulnerabilities, secrets, and misconfigurations |
 | Unit tests | pytest | Expected application behaviour |
 | Container scan | Trivy | Vulnerabilities in the built sample image |
+| DAST | OWASP ZAP API Scan | Active testing of the isolated running API described by OpenAPI |
 | Release gate | Custom Python policy engine | Critical/High block, Medium warn, Low report |
 
 ## Semgrep SAST lab
@@ -152,7 +157,9 @@ Each successful SAST job publishes a `semgrep-security-assessment` artifact cont
 - Release gate report in Markdown and JSON.
 - Production-scope and training-lab SARIF evidence.
 
-Open the repository's **Actions** tab, select a run, and download the artifact.
+The separate DAST job publishes an `owasp-zap-dast-assessment` artifact containing the ZAP HTML/JSON report, verified Markdown/JSON assessment, runtime-probe results, and target log.
+
+Open the repository's **Actions** tab, select a run, and download the relevant artifact.
 
 ## Repository layout
 
