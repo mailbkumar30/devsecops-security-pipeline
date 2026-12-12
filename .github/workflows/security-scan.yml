@@ -74,7 +74,7 @@ jobs:
         continue-on-error: true
       - name: Upload SAST, gate assessment and lab evidence
         if: always() && hashFiles('reports/vulnerability-report.md') != ''
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: semgrep-security-assessment
           path: |
@@ -139,7 +139,7 @@ jobs:
         continue-on-error: true
       - name: Upload Trivy filesystem evidence for aggregate gate
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: filesystem-security-assessment
           path: |
@@ -232,7 +232,7 @@ jobs:
         continue-on-error: true
       - name: Upload container remediation, SCA and SBOM evidence
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: container-image-sca-assessment
           path: |
@@ -291,7 +291,7 @@ jobs:
             --output-dir reports/dast
       - name: Upload DAST reports
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: owasp-zap-dast-assessment
           path: |
@@ -369,7 +369,7 @@ jobs:
         continue-on-error: true
       - name: Upload SCA evidence
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sca-dependency-assessment
           path: reports/sca/
@@ -451,7 +451,7 @@ jobs:
             --output-dir reports/unified-gate
       - name: Upload unified release decision and evidence summary
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unified-security-release-decision
           path: reports/unified-gate/
