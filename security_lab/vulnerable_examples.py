@@ -12,7 +12,7 @@ import subprocess
 
 def evaluate_user_expression(expression: str):
     # CWE-95: evaluates input as Python code.
-    return eval(expression)  # nosemgrep is intentionally NOT used here
+    return eval(expression)  # Deliberately unsafe specimen: direct dynamic evaluation.
 
 
 def run_user_command(command: str) -> None:
