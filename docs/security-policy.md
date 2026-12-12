@@ -10,6 +10,12 @@ This lab uses scanner output to demonstrate a repeatable triage process.
 4. Prioritize remediation using severity plus application context.
 5. Record the fix and rerun the relevant scanner and tests.
 
+## Semgrep training fixtures
+
+The `security_lab/vulnerable_examples.py` file intentionally contains unsafe code patterns for static analysis. It must not be imported, executed, deployed, or used as an application module. Its purpose is to confirm that the custom Semgrep rules detect known patterns.
+
+The paired `fixed_examples.py` file illustrates safer API choices. These are comparison examples, not universal solutions; correctness depends on how the surrounding application handles input and errors.
+
 ## Handling secrets
 
 - Never commit real credentials, tokens, private keys, or customer data.
@@ -18,4 +24,4 @@ This lab uses scanner output to demonstrate a repeatable triage process.
 
 ## Gate policy
 
-The initial workflow is report-first: scanner findings are uploaded for review and do not yet block all builds. A later iteration will introduce explicit, documented severity thresholds after baseline noise is understood.
+The pipeline currently reports scanner findings and validates the SAST rules. It does not yet block every vulnerability finding. Severity-based gates will be added after the lab baseline is reviewed.

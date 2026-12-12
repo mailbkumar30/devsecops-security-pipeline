@@ -1,14 +1,28 @@
 rules:
   - id: python-dangerous-eval
     languages: [python]
-    message: Avoid eval() on data that may be influenced by an external user.
+    message: "Avoid eval() on externally influenced input. CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code."
     severity: ERROR
     mode: search
     pattern: eval($EXPR)
 
   - id: python-shell-true
     languages: [python]
-    message: Avoid shell=True with subprocess when input may be externally influenced.
+    message: "Avoid shell=True when command content can be influenced externally. CWE-78: OS Command Injection."
     severity: WARNING
     mode: search
     pattern: subprocess.$FUNC(..., shell=True, ...)
+
+  - id: python-unsafe-pickle
+    languages: [python]
+    message: "Do not deserialize untrusted data with pickle.loads(). CWE-502: Deserialization of Untrusted Data."
+    severity: ERROR
+    mode: search
+    pattern: pickle.loads($DATA)
+
+  - id: python-weak-md5
+    languages: [python]
+    message: "MD5 is not suitable where collision resistance is required. Prefer a modern hash such as SHA-256. CWE-327: Use of a Broken or Risky Cryptographic Algorithm."
+    severity: WARNING
+    mode: search
+    pattern: hashlib.md5(...)

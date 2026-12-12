@@ -43,11 +43,13 @@ jobs:
           python-version: "3.12"
       - name: Install pinned Semgrep CLI
         run: python -m pip install semgrep==1.189.0
-      - name: Run Semgrep community and repository rules
+      - name: Scan repository with Semgrep
         run: |
           semgrep scan --config auto --config .semgrep/rules.yml \
             --sarif --output semgrep.sarif .
         continue-on-error: true
+      - name: Verify expected detections and safer examples
+        run: python scripts/verify_semgrep_lab.py
       - name: Upload Semgrep findings to GitHub Code Scanning
         if: always() && hashFiles('semgrep.sarif') != ''
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
