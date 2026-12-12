@@ -4,7 +4,7 @@ rules:
     message: "Avoid eval() on externally influenced input. CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code."
     severity: ERROR
     mode: search
-    pattern-regex: '\\beval\\s*\\('
+    pattern-regex: '\beval\s*\('
 
   - id: python-shell-true
     languages: [python]
