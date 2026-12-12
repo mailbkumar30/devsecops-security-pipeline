@@ -169,7 +169,7 @@ The container-specific comparison fails for newly introduced High/Critical findi
 
 ### Latest verification evidence (12 December 2026)
 
-The Chainguard runtime was validated in [GitHub Actions run #40](https://github.com/mailbkumar30/devsecops-security-pipeline/actions/runs/48963498741), on commit `bbb952627894fcff679520ef3df7846124ffaf98`.
+The Chainguard runtime was validated in [GitHub Actions run #41](https://github.com/mailbkumar30/devsecops-security-pipeline/actions/runs/48963699329), on commit `213ea2b9536bb97b40f98b081a7ddfe8a7b2125f`.
 
 | Measure | Pre-remediation baseline | Chainguard runtime |
 |---|---:|---:|
