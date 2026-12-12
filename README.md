@@ -5,9 +5,26 @@
 ![GitHub Actions](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
-An educational DevSecOps project demonstrating automated security checks in a CI workflow. The pipeline runs static analysis, secret detection, dependency scanning, tests, container scanning, and a configurable release security gate.
+An educational DevSecOps lifecycle project that integrates security into planning, development, build, verification, and release controls. GitHub Actions runs SAST, secret detection, dependency and container SCA, DAST, SBOM generation, vulnerability remediation checks, and a policy-based security gate. Deployment and runtime operations are documented as future stages rather than claimed as implemented.
 
 > **Scope:** This is a demonstration lab, not a production certification or a replacement for risk-based security review. Do not commit real credentials or scan systems without authorization.
+
+## DevSecOps lifecycle coverage
+
+The project is being built incrementally across the software lifecycle. The status below distinguishes implemented CI controls from future lifecycle capabilities.
+
+| Lifecycle stage | Status | Current coverage | Remaining work |
+|---|---|---|---|
+| Plan | Partial | Architecture, security policies, severity thresholds, release-gate design | Formal threat model, security requirements, risk register and ownership |
+| Develop | Implemented | Semgrep SAST, Gitleaks, secure coding/remediation labs, pytest | Expand secure design and code review controls |
+| Build | Implemented | Docker build, Python SCA, Trivy filesystem/image scans, CycloneDX SBOM | Image signing, provenance attestations and digest-pinned inputs |
+| Verify | Implemented | Unit tests, OWASP ZAP DAST, API runtime probes, container runtime smoke test, scan comparison | Broader authenticated and integration testing |
+| Release | Partial | Semgrep-focused release gate and a separate container remediation comparison gate | Unified decision across SAST, secrets, SCA, and container findings; reviewed exceptions |
+| Deploy | Planned | No deployment pipeline yet | Staging/production deployment, approvals, deployment policy and rollback |
+| Operate and monitor | Planned | No production runtime monitoring yet | Runtime telemetry, alerting, incident response, patch and vulnerability management |
+
+A green workflow means the configured checks passed. It does not prove that the application or image is vulnerability-free. The custom release gate currently evaluates Semgrep SARIF; the container remediation comparison is an additional, separate check and does not yet aggregate every scanner into one release decision.
+
 
 ## Architecture
 
@@ -142,6 +159,25 @@ The existing SARIF upload to GitHub Code Scanning remains. Container findings ar
 
 See the [container image SCA guide](docs/container-image-sca.md) and [container SCA policy](security/container-sca-policy.json).
 
+## Phase 9: Container vulnerability remediation and verification
+
+Phase 9 uses the actual pre-remediation Trivy scan as a historical baseline. The baseline image recorded 252 findings (56 High, 89 Medium, 90 Low, 17 Unknown, and 0 Critical), including six findings against the bundled pip 25.0.1. The full High/Critical identities and pip advisories are retained in `security/container-scan-baseline.json`.
+
+The Dockerfile now uses `python:3.12-slim-trixie`, refreshes available Debian Trixie packages during the build, and upgrades pip to 26.3.1. CI builds with `docker build --pull`, smoke-tests `GET /health` inside the container, scans the rebuilt image, regenerates the CycloneDX SBOM, and compares findings against the saved baseline.
+
+The container-specific comparison fails for newly introduced High/Critical findings, an increase in combined High/Critical findings, no net reduction in total findings, or remaining known pip findings. It does not require zero findings and does not replace the Semgrep-focused release gate.
+
+See the [container remediation guide](docs/container-remediation.md) and [remediation policy](security/container-remediation-policy.json).
+
+## Remaining lifecycle roadmap
+
+- **Phase 10 — Unified security release decision:** consolidate Semgrep, Gitleaks, Python SCA, and Trivy evidence with severity policy, documented exceptions and expiry.
+- **Phase 11 — Supply-chain security:** review and pin build inputs, sign container images, and produce provenance/attestations.
+- **Phase 12 — Secure deployment:** add staging deployment, environment approval, deployment checks and rollback.
+- **Phase 13 — Runtime security:** add monitoring, alerting, continuous vulnerability assessment and incident response.
+- **Phase 14 — Continuous improvement:** measure remediation time, recurring weaknesses, exception ageing and pipeline effectiveness.
+
+
 
 ## Run locally
 
@@ -185,7 +221,7 @@ The separate DAST job publishes an `owasp-zap-dast-assessment` artifact containi
 
 The SCA job publishes an `sca-dependency-assessment` artifact containing the Python CycloneDX SBOM, pip-audit JSON, known-vulnerable fixture evidence, and Markdown/JSON assessment.
 
-The container job publishes a `container-image-sca-assessment` artifact containing the image CycloneDX SBOM, full Trivy JSON scan, existing SARIF output, and Markdown/JSON assessment.
+The container job publishes a `container-image-sca-assessment` artifact containing the image CycloneDX SBOM, full Trivy JSON scan, existing SARIF output, container assessment, and before/after remediation comparison.
 
 Open the repository's **Actions** tab, select a run, and download the relevant artifact.
 
@@ -201,7 +237,8 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 │   ├── test_main.py
 │   ├── test_security_gate.py
 │   ├── test_sca_fixture.py
-│   └── test_container_assessment.py
+│   ├── test_container_assessment.py
+│   └── test_container_scan_comparison.py
 ├── scripts/
 │   ├── verify_semgrep_lab.py
 │   ├── verify_api_remediation.py
@@ -210,11 +247,14 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 │   ├── verify_sca_fixture.py
 │   ├── generate_sca_report.py
 │   ├── generate_container_assessment.py
+│   ├── compare_container_scans.py
 │   └── security_gate.py
 ├── security/
 │   ├── gate-policy.json
 │   ├── sca-policy.json
-│   └── container-sca-policy.json
+│   ├── container-sca-policy.json
+│   ├── container-remediation-policy.json
+│   └── container-scan-baseline.json
 ├── security_lab/
 │   ├── api_vulnerable.py
 │   ├── api_fixed.py
@@ -229,6 +269,7 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 │   ├── dast-lab.md
 │   ├── sca-testing.md
 │   ├── container-image-sca.md
+│   ├── container-remediation.md
 │   └── vulnerability-reporting.md
 ├── Dockerfile
 ├── requirements.txt
@@ -238,9 +279,9 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 ## Limitations
 
 - A scanner finding is a lead for investigation, not automatically a confirmed exploitable vulnerability.
-- The current release gate evaluates Semgrep SARIF only; Gitleaks and Trivy remain independent jobs.
+- The custom release gate evaluates Semgrep SARIF only. Gitleaks and Python SCA remain separate checks; the container remediation comparison is a distinct container-specific gate, not a unified multi-scanner release decision.
 - Rule overrides and severity thresholds require review and should not be weakened merely to obtain a green build.
-- Validate reachability, input control, runtime context, and business impact before final risk acceptance.
+- Validate reachability, input control, runtime context, and business impact before final risk acceptance.\n- Deployment and runtime monitoring stages are not yet implemented; see the lifecycle roadmap above.
 
 ## License
 

@@ -127,9 +127,12 @@ jobs:
         continue-on-error: true
 
   container-scan:
-    name: Container image scan, SCA and SBOM - Trivy
+    name: Container image remediation, SCA and SBOM - Trivy
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,8 +140,23 @@ jobs:
           persist-credentials: false
       - name: Prepare container evidence directory
         run: mkdir -p reports/container
-      - name: Build demo image
-        run: docker build -t devsecops-demo:${{ github.sha }} .
+      - name: Build demo image with a freshly pulled base
+        run: docker build --pull -t devsecops-demo:${{ github.sha }} .
+      - name: Smoke test the built container health endpoint
+        run: |
+          docker run -d --name devsecops-demo-smoke \
+            -p 127.0.0.1:18080:8000 devsecops-demo:${{ github.sha }}
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:18080/health; then
+              echo "Container health endpoint returned HTTP 200."
+              docker rm -f devsecops-demo-smoke >/dev/null
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs devsecops-demo-smoke
+          docker rm -f devsecops-demo-smoke >/dev/null 2>&1 || true
+          exit 1
       - name: Scan image and upload selected findings to Code Scanning
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -181,7 +199,14 @@ jobs:
             --sbom reports/container/image-sbom.cdx.json \
             --image-ref "devsecops-demo:${{ github.sha }}" \
             --output-dir reports/container
-      - name: Upload container SCA and SBOM evidence
+      - name: Compare image findings with the approved pre-remediation baseline
+        run: |
+          python scripts/compare_container_scans.py \
+            --baseline security/container-scan-baseline.json \
+            --current reports/container/trivy-image.json \
+            --policy security/container-remediation-policy.json \
+            --output-dir reports/container
+      - name: Upload container remediation, SCA and SBOM evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:

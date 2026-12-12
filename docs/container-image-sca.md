@@ -36,7 +36,7 @@ The policy is defined in `security/container-sca-policy.json`.
 - The SBOM must be CycloneDX JSON and contain at least one component.
 - The detailed report preserves all reported severity levels.
 - Vulnerability findings are recorded for review; this phase is report-only and does not automatically fail the workflow because a finding exists.
-- Container findings are not currently connected to the custom Semgrep release gate. The gate continues to evaluate Semgrep SARIF only.
+- Container findings are not aggregated into the custom Semgrep release gate. The container-specific remediation comparison is a separate policy check.
 - Do not suppress findings merely to make a report appear clean. Triage package identity, installed version, reachability, exploitability, available fixes, and operational impact.
 
 A report with zero known vulnerabilities is not proof that the image is vulnerability-free. Scanner databases and advisory coverage change over time.

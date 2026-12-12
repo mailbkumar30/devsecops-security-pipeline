@@ -1,7 +1,16 @@
-FROM python:3.12-slim
+FROM python:3.12-slim-trixie
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
+
+# Refresh Debian stable packages in the same layer as the package-index update.
+# --with-new-pkgs permits security fixes that require additional dependencies.
+RUN set -eux; \
+    apt-get update; \
+    apt-get upgrade -y --with-new-pkgs --no-install-recommends; \
+    rm -rf /var/lib/apt/lists/*; \
+    python -m pip install --no-cache-dir --upgrade "pip==26.3.1"; \
+    python -m pip --version
 
 WORKDIR /app
 
