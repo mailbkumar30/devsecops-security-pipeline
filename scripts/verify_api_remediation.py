@@ -15,9 +15,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from scripts.security_gate import evaluate_sarif, write_reports
-
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.security_gate import evaluate_sarif, write_reports
 CONFIG = ROOT / ".semgrep" / "rules.yml"
 VULNERABLE = ROOT / "security_lab" / "api_vulnerable.py"
 FIXED = ROOT / "security_lab" / "api_fixed.py"
