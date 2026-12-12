@@ -20,7 +20,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: "3.13"
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
@@ -127,7 +127,7 @@ jobs:
         continue-on-error: true
 
   container-scan:
-    name: Container image remediation, SCA and SBOM - Trivy
+    name: Debian runtime image remediation, SCA and SBOM - Trivy
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -140,7 +140,7 @@ jobs:
           persist-credentials: false
       - name: Prepare container evidence directory
         run: mkdir -p reports/container
-      - name: Build demo image with a freshly pulled base
+      - name: Build Debian runtime image with a freshly pulled base
         run: docker build --pull -t devsecops-demo:${{ github.sha }} .
       - name: Smoke test the built container health endpoint
         run: |
@@ -204,6 +204,7 @@ jobs:
           python scripts/compare_container_scans.py \
             --baseline security/container-scan-baseline.json \
             --current reports/container/trivy-image.json \
+            --sbom reports/container/image-sbom.cdx.json \
             --policy security/container-remediation-policy.json \
             --output-dir reports/container
       - name: Upload container remediation, SCA and SBOM evidence

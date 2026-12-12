@@ -29,16 +29,20 @@
     "require_total_findings_reduced": true,
     "block_on_new_critical_or_high": true,
     "block_if_critical_high_total_increases": true,
+    "require_pip_absent_from_runtime_sbom": true,
+    "require_setuptools_absent_from_runtime_sbom": true,
     "require_no_pip_findings": true,
     "require_no_setuptools_findings": true
   },
   "remediation": {
-    "base_image": "python:3.12-slim-trixie",
-    "refresh_debian_packages_during_build": true,
-    "pip_version": "26.3.1",
+    "base_image": "debian:trixie-slim",
+    "runtime_python": "Debian python3 package; Python 3.13 series",
+    "package_manager": "apt",
+    "install_recommended_packages": false,
+    "install_pip": false,
+    "install_setuptools": false,
     "build_with_pull": true,
-    "run_container_health_smoke_test": true,
-    "setuptools": "removed from runtime image; application uses Python standard library only"
+    "run_container_health_smoke_test": true
   },
   "note": "This is a container-specific remediation comparison gate. It does not make the overall release gate a unified decision across Semgrep, Gitleaks, Python SCA, and Trivy."
 }

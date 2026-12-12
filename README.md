@@ -161,11 +161,11 @@ See the [container image SCA guide](docs/container-image-sca.md) and [container 
 
 ## Phase 9: Container vulnerability remediation and verification
 
-Phase 9 uses the actual pre-remediation Trivy scan as a historical baseline. The baseline image recorded 252 findings (56 High, 89 Medium, 90 Low, 17 Unknown, and 0 Critical), including six findings against the bundled pip 25.0.1. The full High/Critical identities and pip advisories are retained in `security/container-scan-baseline.json`.
+Phase 9 uses the actual pre-remediation Trivy scan as a historical baseline. The baseline image recorded 252 findings (56 High, 89 Medium, 90 Low, 17 Unknown, and 0 Critical), including six findings against the bundled pip 25.0.1 and the later-discovered setuptools 70.3.0. The full High/Critical identities and original pip advisories are retained in `security/container-scan-baseline.json`; the baseline is not overwritten by remediation runs.
 
-The Dockerfile now uses `python:3.12-slim-trixie`, refreshes available Debian Trixie packages during the build, and upgrades pip to 26.3.1 and removes setuptools entirely from the runtime image because the application uses only the Python standard library; the build verifies that no setuptools package or metadata paths remain. CI builds with `docker build --pull`, smoke-tests `GET /health` inside the container, scans the rebuilt image, regenerates the CycloneDX SBOM, and compares findings against the saved baseline.
+The Dockerfile now uses `debian:trixie-slim`, refreshes Debian packages and installs only the system `python3` runtime (Python 3.13 series). Because the service uses only the standard library, pip and setuptools are not installed in the runtime image. CI verifies both absences in the CycloneDX SBOM. CI builds with `docker build --pull`, smoke-tests `GET /health` inside the container, scans the rebuilt image, regenerates the CycloneDX SBOM, and compares findings against the saved baseline.
 
-The container-specific comparison fails for newly introduced High/Critical findings, an increase in combined High/Critical findings, no net reduction in total findings, or a remaining pip vulnerability or setuptools package in the runtime image. It does not require zero findings and does not replace the Semgrep-focused release gate.
+The container-specific comparison fails for newly introduced High/Critical findings, an increase in combined High/Critical findings, no net reduction in total findings, or pip/setuptools components in the runtime image SBOM. It does not require zero findings and does not replace the Semgrep-focused release gate.
 
 See the [container remediation guide](docs/container-remediation.md) and [remediation policy](security/container-remediation-policy.json).
 
@@ -281,7 +281,8 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 - A scanner finding is a lead for investigation, not automatically a confirmed exploitable vulnerability.
 - The custom release gate evaluates Semgrep SARIF only. Gitleaks and Python SCA remain separate checks; the container remediation comparison is a distinct container-specific gate, not a unified multi-scanner release decision.
 - Rule overrides and severity thresholds require review and should not be weakened merely to obtain a green build.
-- Validate reachability, input control, runtime context, and business impact before final risk acceptance.\n- Deployment and runtime monitoring stages are not yet implemented; see the lifecycle roadmap above.
+- Validate reachability, input control, runtime context, and business impact before final risk acceptance.
+- Deployment and runtime monitoring stages are not yet implemented; see the lifecycle roadmap above.
 
 ## License
 
