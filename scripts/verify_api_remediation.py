@@ -80,7 +80,7 @@ def scan_to_sarif(source: Path, output: Path) -> dict[str, Any]:
 
 def result_rule_ids(sarif: dict[str, Any]) -> set[str]:
     return {
-        str(result.get("ruleId"))
+        str(result.get("ruleId")).rsplit(".", 1)[-1]
         for run in sarif.get("runs", [])
         for result in run.get("results", [])
         if result.get("ruleId")
@@ -101,12 +101,12 @@ def assess_remediation(
 
     before_findings = [
         item for item in vulnerable_gate["findings"]
-        if item["rule_id"] in EXPECTED_RULES
+        if item["rule_id"].rsplit(".", 1)[-1] in EXPECTED_RULES
     ]
     missing_before = sorted(EXPECTED_RULES - vulnerable_ids)
     still_present_after = sorted(EXPECTED_RULES & fixed_ids)
     non_high_findings = sorted(
-        item["rule_id"]
+        item["rule_id"].rsplit(".", 1)[-1]
         for item in before_findings
         if item["severity"] != "HIGH"
     )

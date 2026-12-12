@@ -161,3 +161,21 @@ def test_all_api_patterns_receive_high_policy_tier():
 
     assert {item["severity"] for item in assessment["findings_before"]} == {"HIGH"}
     assert assessment["cvss_assigned"] is False
+
+
+
+def test_semgrep_namespaced_rule_ids_are_normalized_for_policy_and_comparison():
+    namespaced = ["semgrep." + rule_id for rule_id in sorted(EXPECTED_RULES)]
+    assessment = assess_remediation(
+        _sarif(namespaced),
+        _sarif([]),
+        _policy(),
+    )
+
+    assert assessment["status"] == "PASS"
+    assert assessment["detected_before"] == sorted(EXPECTED_RULES)
+    assert assessment["before_gate"]["decision"] == "BLOCK"
+    assert {
+        item["classification_source"]
+        for item in assessment["before_gate"]["findings"]
+    } == {"policy rule override"}

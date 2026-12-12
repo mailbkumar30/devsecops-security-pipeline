@@ -76,8 +76,10 @@ def _classify(
     policy: dict[str, Any],
 ) -> tuple[str, str]:
     overrides = policy.get("rule_severity_overrides", {})
-    if rule_id in overrides:
-        return str(overrides[rule_id]).upper(), "policy rule override"
+    normalized_rule_id = rule_id.rsplit(".", 1)[-1]
+    override_id = rule_id if rule_id in overrides else normalized_rule_id
+    if override_id in overrides:
+        return str(overrides[override_id]).upper(), "policy rule override"
 
     result_properties = result.get("properties", {}) or {}
     rule_properties = rule.get("properties", {}) or {}
