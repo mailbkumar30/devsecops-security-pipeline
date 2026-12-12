@@ -20,11 +20,13 @@ flowchart TD
     B --> F[Trivy filesystem scan]
     B --> G[Trivy container scan]
     D --> H[SARIF findings]
+    D --> I[Vulnerability report]
     F --> H
     G --> H
-    C --> I[Workflow result]
-    E --> I
-    H --> I
+    C --> J[Workflow result]
+    E --> J
+    H --> J
+    I --> J
 ```
 
 ## Security controls
@@ -41,25 +43,35 @@ flowchart TD
 
 The `security_lab/` directory contains isolated, intentionally vulnerable code specimens and safer comparisons. The vulnerable functions are **never imported or executed**; Semgrep analyzes them as source text.
 
-| Rule ID | Demonstrated risk | Safer comparison |
-|---|---|---|
-| `python-dangerous-eval` | Dynamic code evaluation (CWE-95) | `ast.literal_eval` for literal-only parsing |
-| `python-shell-true` | Shell command injection risk (CWE-78) | Argument list with `shell=False` |
-| `python-unsafe-pickle` | Untrusted deserialization (CWE-502) | JSON for data-only serialization |
-| `python-weak-md5` | Risky cryptographic algorithm (CWE-327) | SHA-256 where a cryptographic hash is needed |
+| Rule ID | Demonstrated risk | CWE | Safer comparison |
+|---|---|---|---|
+| `python-dangerous-eval` | Dynamic code evaluation | CWE-95 | `ast.literal_eval` for literal-only parsing |
+| `python-shell-true` | Shell command injection risk | CWE-78 | Argument list with `shell=False` |
+| `python-unsafe-pickle` | Untrusted deserialization | CWE-502 | JSON for data-only serialization |
+| `python-weak-md5` | Risky cryptographic algorithm | CWE-327 | SHA-256 where a cryptographic hash is needed |
 
 ### Run the SAST lab locally
-
-Requirements: Python 3.11+ and Semgrep CLI.
 
 ```bash
 python -m pip install semgrep==1.189.0
 python scripts/verify_semgrep_lab.py
 ```
 
-The verifier confirms that all four custom rules detect the vulnerable fixture and that the safer comparison fixture does not trigger those rules.
+The verifier confirms that all four custom rules detect the vulnerable fixture, that the safer comparison fixture does not trigger those rules, and generates Markdown and JSON assessment reports in `reports/`.
 
-Read [the SAST lab guide](security_lab/README.md) for details. These custom rules are focused teaching examples, not a complete security policy. Findings require application-context review.
+### Vulnerability assessment report
+
+Every CI run uploads a `semgrep-vulnerability-assessment` artifact containing:
+
+- `vulnerability-report.md` — readable assessment with CWE mapping, observed locations, root cause, potential impact, remediation recommendations and verification results.
+- `vulnerability-report.json` — structured report data.
+- `semgrep.sarif` — raw full-repository Semgrep results.
+
+Open the repository's **Actions** tab, select a successful run, and download the artifact from the Artifacts section. The generated `reports/` directory is ignored by Git so that run-specific evidence is not committed as source.
+
+**Severity note:** Semgrep rule severity is a scanner label, not a CVSS score or final business-risk classification. CVSS is left unassigned until exploitability and deployment context are assessed.
+
+Read [the SAST lab guide](security_lab/README.md) and [vulnerability reporting methodology](docs/vulnerability-reporting.md) for details.
 
 ## Repository layout
 
@@ -74,6 +86,9 @@ Read [the SAST lab guide](security_lab/README.md) for details. These custom rule
 │   ├── vulnerable_examples.py
 │   └── fixed_examples.py
 ├── docs/
+│   ├── architecture.md
+│   ├── security-policy.md
+│   └── vulnerability-reporting.md
 ├── Dockerfile
 ├── requirements.txt
 ├── pytest.ini
@@ -106,7 +121,7 @@ docker run --rm -p 8000:8000 devsecops-demo:local
 
 The workflow runs on pushes and pull requests to `main`, and can also be started manually. It uploads supported SARIF results to GitHub Code Scanning when repository permissions and plan support allow it.
 
-The SAST job validates both positive detection (unsafe examples are found) and negative detection (safer examples are not flagged by these custom rules). Scanner findings are report-first at this stage; severity-based build gates are a later phase.
+The SAST job validates both positive detection (unsafe examples are found) and negative detection (safer examples are not flagged by these custom rules). It generates JSON and Markdown assessment reports and uploads them as a downloadable workflow artifact. Scanner findings are report-first at this stage; severity-based build gates are a later phase.
 
 Third-party GitHub Actions are pinned to full commit SHAs. Review action updates and pin changes as part of normal maintenance.
 
@@ -114,7 +129,7 @@ Third-party GitHub Actions are pinned to full commit SHAs. Review action updates
 
 - A scanner finding is a lead for investigation, not automatically a confirmed exploitable vulnerability.
 - Validate reachability, input control, runtime context, severity, and compensating controls.
-- Fix findings in code or dependencies, then rerun the pipeline.
+- Fix findings in code or dependencies, then rerun the relevant scanner and tests.
 - Keep secrets out of source control. Use GitHub Actions secrets or an external secret manager for real credentials.
 
 ## Roadmap
@@ -124,8 +139,9 @@ Third-party GitHub Actions are pinned to full commit SHAs. Review action updates
 - [x] Add Semgrep, Gitleaks and Trivy checks
 - [x] Add isolated Semgrep vulnerable fixtures and safer comparisons
 - [x] Add automated positive/negative SAST validation
+- [x] Generate a structured vulnerability assessment report in CI
 - [ ] Add risk-based gating and documented severity thresholds
-- [ ] Add sample findings and remediation report
+- [ ] Add a remediation exercise against a separately scoped application fixture
 
 ## License
 
