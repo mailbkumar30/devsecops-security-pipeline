@@ -1,0 +1,41 @@
+{
+  "policy_name": "Container Image Composition and Vulnerability Reporting",
+  "policy_version": "1.0",
+  "scan_target": "locally built devsecops-demo image",
+  "scanner": "Trivy",
+  "vulnerability_types": [
+    "os",
+    "library"
+  ],
+  "reported_severities": [
+    "UNKNOWN",
+    "LOW",
+    "MEDIUM",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "sbom": {
+    "format": "CycloneDX JSON",
+    "purpose": "Inventory operating-system and language-specific components in the built image"
+  },
+  "outputs": [
+    "Trivy JSON vulnerability report",
+    "CycloneDX image SBOM",
+    "Markdown assessment",
+    "JSON assessment",
+    "Existing SARIF upload to GitHub Code Scanning"
+  ],
+  "enforcement": {
+    "mode": "report_only",
+    "block_on_missing_or_invalid_evidence": true,
+    "automatically_block_on_vulnerability": false,
+    "release_gate_integration": false
+  },
+  "triage_requirements": [
+    "Validate the affected package and installed version",
+    "Check whether the component is reachable or used",
+    "Review advisory severity, exploitability, and available fixed versions",
+    "Record remediation or risk-acceptance rationale"
+  ],
+  "note": "The current custom release gate evaluates Semgrep SARIF only. Container findings are reported separately and are not represented as part of that gate."
+}

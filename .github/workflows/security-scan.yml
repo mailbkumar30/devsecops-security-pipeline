@@ -127,18 +127,22 @@ jobs:
         continue-on-error: true
 
   container-scan:
-    name: Container image scan - Trivy
+    name: Container image scan, SCA and SBOM - Trivy
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Prepare container evidence directory
+        run: mkdir -p reports/container
       - name: Build demo image
         run: docker build -t devsecops-demo:${{ github.sha }} .
-      - name: Scan demo image
+      - name: Scan image and upload selected findings to Code Scanning
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          scan-type: image
           image-ref: devsecops-demo:${{ github.sha }}
           format: sarif
           output: trivy-image.sarif
@@ -150,7 +154,43 @@ jobs:
         with:
           sarif_file: trivy-image.sarif
         continue-on-error: true
-
+      - name: Generate full Trivy image vulnerability report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: devsecops-demo:${{ github.sha }}
+          format: json
+          output: reports/container/trivy-image.json
+          exit-code: "0"
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          vuln-type: os,library
+      - name: Generate CycloneDX image SBOM
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: devsecops-demo:${{ github.sha }}
+          format: cyclonedx
+          output: reports/container/image-sbom.cdx.json
+          exit-code: "0"
+          vuln-type: os,library
+      - name: Generate container image assessment
+        if: always() && hashFiles('reports/container/trivy-image.json') != '' && hashFiles('reports/container/image-sbom.cdx.json') != ''
+        run: |
+          python scripts/generate_container_assessment.py \
+            --scan-report reports/container/trivy-image.json \
+            --sbom reports/container/image-sbom.cdx.json \
+            --image-ref "devsecops-demo:${{ github.sha }}" \
+            --output-dir reports/container
+      - name: Upload container SCA and SBOM evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: container-image-sca-assessment
+          path: |
+            trivy-image.sarif
+            reports/container/
+          if-no-files-found: warn
+          retention-days: 30
 
   dast:
     name: DAST - OWASP ZAP API scan

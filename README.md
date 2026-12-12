@@ -29,7 +29,8 @@ flowchart TD
     E --> M[SAST vulnerability report]
     F --> N[Workflow results]
     G --> N
-    H --> N
+    H --> H1[Container JSON + CycloneDX assessment]
+    H1 --> N
     C --> N
     K --> N
     L --> N
@@ -44,10 +45,10 @@ flowchart TD
 | Secret detection | Gitleaks | Credentials accidentally committed to Git history |
 | Dependency / filesystem scan | Trivy | Known vulnerabilities, secrets, and misconfigurations |
 | Unit tests | pytest | Expected application behaviour |
-| Container scan | Trivy | Vulnerabilities in the built sample image |
+| Container scan | Trivy | Full-severity vulnerability inventory across OS and language packages in the built image |
 | DAST | OWASP ZAP API Scan | Active testing of the isolated running API described by OpenAPI |
 | SCA | pip-audit + OSV | Known vulnerabilities in direct and transitive Python dependencies |
-| SBOM | CycloneDX | Inventory of third-party components and dependency metadata |
+| SBOM | CycloneDX + Trivy | Python environment SBOM and built-container image SBOM |
 | PR dependency review | GitHub Dependency Review | Vulnerable dependencies introduced by pull requests |
 | Release gate | Custom Python policy engine | Critical/High block, Medium warn, Low report |
 
@@ -133,6 +134,15 @@ GitHub Dependency Review checks dependency changes in pull requests, while Depen
 
 See the SCA testing guide in docs/sca-testing.md.
 
+## Phase 8: Container image SCA and SBOM
+
+The container job now generates a full Trivy JSON vulnerability report for operating-system and language-specific packages, alongside a CycloneDX SBOM for the built image. A Python report generator validates both inputs and publishes Markdown/JSON summaries with package-class and severity counts.
+
+The existing SARIF upload to GitHub Code Scanning remains. Container findings are report-only and are not yet integrated into the custom Semgrep release gate. The artifact is named `container-image-sca-assessment`.
+
+See the [container image SCA guide](docs/container-image-sca.md) and [container SCA policy](security/container-sca-policy.json).
+
+
 ## Run locally
 
 ```bash
@@ -173,7 +183,9 @@ Each successful SAST job publishes a `semgrep-security-assessment` artifact cont
 
 The separate DAST job publishes an `owasp-zap-dast-assessment` artifact containing the ZAP HTML/JSON report, verified Markdown/JSON assessment, runtime-probe results, and target log.
 
-The SCA job publishes an `sca-dependency-assessment` artifact containing the CycloneDX SBOM, pip-audit JSON, known-vulnerable fixture evidence, and Markdown/JSON assessment.
+The SCA job publishes an `sca-dependency-assessment` artifact containing the Python CycloneDX SBOM, pip-audit JSON, known-vulnerable fixture evidence, and Markdown/JSON assessment.
+
+The container job publishes a `container-image-sca-assessment` artifact containing the image CycloneDX SBOM, full Trivy JSON scan, existing SARIF output, and Markdown/JSON assessment.
 
 Open the repository's **Actions** tab, select a run, and download the relevant artifact.
 
@@ -188,7 +200,8 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 ├── tests/
 │   ├── test_main.py
 │   ├── test_security_gate.py
-│   └── test_sca_fixture.py
+│   ├── test_sca_fixture.py
+│   └── test_container_assessment.py
 ├── scripts/
 │   ├── verify_semgrep_lab.py
 │   ├── verify_api_remediation.py
@@ -196,10 +209,12 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 │   ├── verify_dast_report.py
 │   ├── verify_sca_fixture.py
 │   ├── generate_sca_report.py
+│   ├── generate_container_assessment.py
 │   └── security_gate.py
 ├── security/
 │   ├── gate-policy.json
-│   └── sca-policy.json
+│   ├── sca-policy.json
+│   └── container-sca-policy.json
 ├── security_lab/
 │   ├── api_vulnerable.py
 │   ├── api_fixed.py
@@ -213,6 +228,7 @@ Open the repository's **Actions** tab, select a run, and download the relevant a
 │   ├── api-security-remediation-lab.md
 │   ├── dast-lab.md
 │   ├── sca-testing.md
+│   ├── container-image-sca.md
 │   └── vulnerability-reporting.md
 ├── Dockerfile
 ├── requirements.txt

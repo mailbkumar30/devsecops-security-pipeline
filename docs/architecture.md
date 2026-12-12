@@ -7,11 +7,11 @@
 3. The static-analysis job runs Semgrep against the repository.
 4. The secret-scanning job checks repository content and Git history with Gitleaks.
 5. Trivy scans the filesystem for vulnerabilities, secrets, and misconfigurations.
-6. The container job builds the sample Docker image and scans it with Trivy.
+6. The container job builds the sample Docker image, scans OS and language package vulnerabilities with Trivy, generates a CycloneDX image SBOM, and publishes a container assessment.
 7. The DAST job starts a deliberately vulnerable API bound to runner localhost, verifies the known runtime weaknesses, and runs the OWASP ZAP API active scan against its OpenAPI definition.
 8. The SCA job audits direct and transitive Python dependencies, generates a CycloneDX SBOM, and verifies detection of an isolated vulnerable dependency fixture.
 9. On pull requests, GitHub Dependency Review checks introduced dependencies; Dependabot proposes scheduled updates for Python and GitHub Actions.
-10. SAST, API-remediation, DAST, and SCA reports are uploaded as workflow artifacts. Semgrep SARIF is also uploaded to GitHub Code Scanning where supported.
+10. SAST, API-remediation, DAST, Python SCA, and container SCA/SBOM reports are uploaded as workflow artifacts. Semgrep and Trivy SARIF are also uploaded to GitHub Code Scanning where supported.
 
 ## Trust boundaries
 
@@ -20,4 +20,5 @@
 - Scanner output is treated as evidence requiring triage, not as proof of exploitability.
 - The sample HTTP service is for local demonstration only.
 - The DAST training API binds only to 127.0.0.1:8081, uses synthetic in-memory data, and is shut down after the scan. The active scan is scoped to this local fixture; it is not run against the deployable application or public systems.
+- Container SCA scans the locally built demonstration image. Its CycloneDX inventory and Trivy vulnerability report are uploaded as evidence; findings are report-only and are not part of the custom Semgrep release gate.
 - SCA tooling runs in a separate virtual environment from application dependencies. The generated SBOM excludes scanner tooling and the deliberately vulnerable dependency fixture.
