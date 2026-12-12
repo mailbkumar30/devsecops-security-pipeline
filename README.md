@@ -167,6 +167,25 @@ The Dockerfile now uses Chainguard's minimal `cgr.dev/chainguard/python:latest` 
 
 The container-specific comparison fails for newly introduced High/Critical findings, an increase in combined High/Critical findings, no net reduction in total findings, or pip/setuptools components in the runtime image SBOM. It does not require zero findings and does not replace the Semgrep-focused release gate.
 
+### Latest verification evidence (12 December 2026)
+
+The Chainguard runtime was validated in [GitHub Actions run #40](https://github.com/mailbkumar30/devsecops-security-pipeline/actions/runs/48963498741), on commit `bbb952627894fcff679520ef3df7846124ffaf98`.
+
+| Measure | Pre-remediation baseline | Chainguard runtime |
+|---|---:|---:|
+| Total Trivy findings | 252 | 0 |
+| Critical | 0 | 0 |
+| High | 56 | 0 |
+| Medium | 89 | 0 |
+| Low | 90 | 0 |
+| Unknown | 17 | 0 |
+| CycloneDX components | — | 32 |
+| pip / setuptools in runtime SBOM | Present in baseline image | Absent |
+
+The comparison passed all seven container policy checks: total findings reduced, no new High/Critical identities, no increase in combined High/Critical findings, and no pip/setuptools components or findings. All 56 baseline High/Critical identities were absent in the new scan; no new High/Critical identities were introduced. The unit-test job passed **46 tests**, and the other applicable security jobs passed.
+
+These are scan-time results, not a guarantee that the image is vulnerability-free. The `latest` tag is mutable; digest pinning and provenance verification remain part of Phase 11.
+
 See the [container remediation guide](docs/container-remediation.md) and [remediation policy](security/container-remediation-policy.json).
 
 ## Remaining lifecycle roadmap

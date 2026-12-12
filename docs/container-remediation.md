@@ -101,6 +101,21 @@ Run comparison tests:
 python -m pytest -q tests/test_container_scan_comparison.py
 ```
 
+## Latest verification evidence
+
+The Chainguard image passed GitHub Actions run #40 on 2026-12-12:
+
+- Baseline Trivy count: 252 findings (56 High/Critical).
+- Current Trivy count: 0 findings across the configured severity levels.
+- Baseline High/Critical identities absent from the current scan: 56.
+- New High/Critical identities: 0.
+- CycloneDX SBOM components: 32.
+- pip components: 0; setuptools components: 0.
+- Container remediation comparison: PASS (all seven policy checks).
+- Unit tests: 46 passed; all other applicable workflow jobs succeeded.
+
+The generated evidence is published in the `container-image-sca-assessment` artifact for [workflow run #40](https://github.com/mailbkumar30/devsecops-security-pipeline/actions/runs/48963498741). The scan reports no known vulnerabilities for this image at that time; that is not proof of zero risk or future vulnerability absence.
+
 ## Scope and limitations
 
 - This phase remediates the demonstration image only.

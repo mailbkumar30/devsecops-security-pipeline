@@ -35,8 +35,9 @@ The policy is defined in `security/container-sca-policy.json`.
 - Missing or malformed scan evidence fails report generation.
 - The SBOM must be CycloneDX JSON and contain at least one component.
 - The detailed report preserves all reported severity levels.
-- Vulnerability findings are recorded for review; this phase is report-only and does not automatically fail the workflow because a finding exists.
-- Container findings are not aggregated into the custom Semgrep release gate. The container-specific remediation comparison is a separate policy check.
+- The Phase 8 container assessment is descriptive/report-only; it preserves findings for review and does not itself fail solely because a vulnerability appears.
+- Phase 9 adds a separate container remediation comparison that can fail the container job when the baseline comparison or runtime SBOM checks do not pass.
+- Container findings are not aggregated into the custom Semgrep release gate. The container-specific remediation comparison remains a separate policy check.
 - Do not suppress findings merely to make a report appear clean. Triage package identity, installed version, reachability, exploitability, available fixes, and operational impact.
 
 A report with zero known vulnerabilities is not proof that the image is vulnerability-free. Scanner databases and advisory coverage change over time.
