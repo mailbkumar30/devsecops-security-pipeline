@@ -5,7 +5,7 @@
 Phase 9 takes the Phase 8 container scan findings through a remediation and verification cycle:
 
 1. Preserve the pre-remediation Trivy report as a historical baseline.
-2. Replace the Python build image with a minimal Debian runtime and install only the system Python interpreter.
+2. Select a minimal runtime image that does not carry unused Python packaging tools.
 3. Build the image using a freshly pulled base image.
 4. Start the image and verify its health endpoint.
 5. Scan the rebuilt image and regenerate its CycloneDX SBOM.
@@ -24,28 +24,28 @@ The baseline was generated from the Trivy report for commit `4c6337cbb465bb65942
 | Unknown | 17 |
 | **Total** | **252** |
 
-The 252 findings comprised 246 OS-package findings and 6 Python package findings. All six language findings were associated with pip 25.0.1. Subsequent scans also exposed setuptools 70.3.0 from the Python base image (CVE-2025-47273). Deleting files in a later image layer did not remove the package from Trivy's layer-aware inventory. The runtime was therefore changed to Debian Trixie with Debian's system Python package and no pip/setuptools installation. The saved baseline remains unchanged and is not regenerated automatically.
+The 252 findings comprised 246 OS-package findings and 6 Python package findings. All six language findings were associated with pip 25.0.1. Subsequent scans also exposed setuptools 70.3.0 from the Python base image (CVE-2025-47273). Deleting files in a later image layer did not remove the package from Trivy's layer-aware inventory. A Debian system-Python alternative was then tested: it removed pip/setuptools from the SBOM, but the scan reported 307 findings and 29 newly introduced High/Critical identities, so it was rejected by the unchanged policy. The current candidate is Chainguard's minimal Python runtime. The saved baseline remains unchanged and is not regenerated automatically.
 
 ## Remediation changes
 
 The Dockerfile now:
 
-- Uses the official `debian:trixie-slim` base image.
-- Refreshes and upgrades Debian packages, then installs `python3` and `passwd` using `--no-install-recommends`.
-- Uses Debian Trixie's Python 3.13 series. Debian's default `python3` package is separate from `python3-pip`; the Docker build installs only `python3` (not `python3-pip` or `python3-venv`) using `--no-install-recommends`. The application uses only the standard library, so it does not need pip, setuptools, wheels, or a Python package environment. See [Debian's Trixie python3 package](https://packages.debian.org/trixie/python3).
-- Keeps the runtime image free of pip and setuptools. The comparison verifies both absences using the CycloneDX SBOM, not only the vulnerability report.
-- Retains the non-root `app` user.
+- Uses `cgr.dev/chainguard/python:latest`, the documented minimal Chainguard Python runtime.
+- Uses the image's default non-root UID 65532 and `/usr/bin/python` entrypoint.
+- Relies on the minimal runtime variant, which omits shells and package managers. The service uses only Python's standard library, so no pip, setuptools, wheels, or installed Python dependencies are needed.
+- Copies only the application source into the runtime image.
+- Verifies pip and setuptools absence through the CycloneDX SBOM, not merely through a lack of vulnerability alerts.
 
+Chainguard describes its minimal Python image as regularly updated and built with a software inventory/SBOM; its documentation recommends the minimal runtime variant for workloads that do not need package managers or shells. See the [image overview](https://images.chainguard.dev/directory/image/python/overview), [runtime specifications](https://images.chainguard.dev/directory/image/python/specifications), and [published tags](https://images.chainguard.dev/directory/image/python/versions).
 
 
 The CI build uses `docker build --pull` so the build checks the current base-image tag rather than silently reusing a locally cached base. This improves freshness, but the tag is still mutable; digest pinning and automated base-image update review belong to the later supply-chain phase.
 
 Official references:
 - [Docker build best practices](https://docs.docker.com/build/building/best-practices/)
-- [Official Debian Trixie slim image](https://hub.docker.com/_/debian/tags?name=trixie-slim)
-- [Debian Trixie Python 3 package](https://packages.debian.org/trixie/python3)
+- [Chainguard Python image overview](https://images.chainguard.dev/directory/image/python/overview)
+- [Chainguard Python image SBOM](https://images.chainguard.dev/directory/image/python/sbom)
 - [CVE-2025-47273 advisory and fixed version](https://github.com/advisories/GHSA-5rjg-fvgr-3xxf)
-- [Debian stable package updates](https://www.debian.org/doc/manuals/debian-faq/getting-debian)
 
 ## Verification policy
 
@@ -66,7 +66,7 @@ The baseline is historical evidence. Replacing it requires a reviewed change tha
 
 ## CI sequence
 
-1. Build with `docker build --pull`.
+1. Build with `docker build --pull` to retrieve the current minimal runtime tag.
 2. Run the application container and verify `GET /health`.
 3. Run the existing Trivy SARIF scan and upload supported findings to GitHub Code Scanning.
 4. Generate the full Trivy JSON vulnerability report for OS and language packages.

@@ -35,14 +35,16 @@
     "require_no_setuptools_findings": true
   },
   "remediation": {
-    "base_image": "debian:trixie-slim",
-    "runtime_python": "Debian python3 package; Python 3.13 series",
-    "package_manager": "apt",
-    "install_recommended_packages": false,
+    "base_image": "cgr.dev/chainguard/python:latest",
+    "runtime_variant": "minimal",
+    "runtime_python": "Chainguard Python latest (current published series: 3.15)",
+    "runtime_user_uid": 65532,
+    "package_manager_in_runtime": false,
+    "shell_in_runtime": false,
     "install_pip": false,
     "install_setuptools": false,
     "build_with_pull": true,
     "run_container_health_smoke_test": true
   },
-  "note": "This is a container-specific remediation comparison gate. It does not make the overall release gate a unified decision across Semgrep, Gitleaks, Python SCA, and Trivy."
+  "note": "This is a container-specific remediation comparison gate. It does not make the overall release gate a unified decision across Semgrep, Gitleaks, Python SCA, and Trivy. The Chainguard latest tag is mutable; digest pinning and image provenance verification are tracked in the later supply-chain phase."
 }

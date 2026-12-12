@@ -127,7 +127,7 @@ jobs:
         continue-on-error: true
 
   container-scan:
-    name: Debian runtime image remediation, SCA and SBOM - Trivy
+    name: Chainguard runtime image remediation, SCA and SBOM - Trivy
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -140,7 +140,7 @@ jobs:
           persist-credentials: false
       - name: Prepare container evidence directory
         run: mkdir -p reports/container
-      - name: Build Debian runtime image with a freshly pulled base
+      - name: Build minimal Chainguard Python image with a freshly pulled base
         run: docker build --pull -t devsecops-demo:${{ github.sha }} .
       - name: Smoke test the built container health endpoint
         run: |
