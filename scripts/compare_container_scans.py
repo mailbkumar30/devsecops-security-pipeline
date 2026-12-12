@@ -109,6 +109,9 @@ def compare_scans(
     current_pip = [
         item for item in current.values() if item["package"].lower() == "pip"
     ]
+    current_setuptools = [
+        item for item in current.values() if item["package"].lower() == "setuptools"
+    ]
     current_total = len(current)
     baseline_hc_count = len(baseline_hc)
     current_hc_count = len(current_hc)
@@ -128,6 +131,10 @@ def compare_scans(
         "bundled_pip_has_no_known_vulnerabilities": (
             not policy.get("require_no_pip_findings", True)
             or len(current_pip) == 0
+        ),
+        "bundled_setuptools_has_no_known_vulnerabilities": (
+            not policy.get("require_no_setuptools_findings", True)
+            or len(current_setuptools) == 0
         ),
     }
 
@@ -174,6 +181,7 @@ def compare_scans(
         "persistent_high_critical": [key_record(key) for key in sorted(persistent_hc)],
         "introduced_high_critical": [current[key] for key in sorted(new_hc)],
         "current_pip_findings": current_pip,
+        "current_setuptools_findings": current_setuptools,
         "policy": policy,
         "finding_identity": "VulnerabilityID + package + package class + package type",
     }
@@ -219,6 +227,7 @@ def write_reports(output_dir: Path, comparison: dict[str, Any]) -> tuple[Path, P
     lines.extend([
         f"| Combined High/Critical | {before['critical_high_count']} | {after['critical_high_count']} |",
         f"| Bundled pip findings | {before['pip_finding_count']} | {after['pip_finding_count']} |",
+        f"| Bundled setuptools findings | Not separately baselined | {len(report['current_setuptools_findings'])} |",
         "",
         "## Remediation movement",
         "",
@@ -255,7 +264,7 @@ def write_reports(output_dir: Path, comparison: dict[str, Any]) -> tuple[Path, P
         "",
         "- Total-finding change is a net comparison against the stored baseline count; the baseline intentionally preserves the full count and all High/Critical identities rather than every lower-severity identity.",
         "- High/Critical findings are compared by advisory ID, package, package class, and package type. Version and target are excluded so the same advisory remains identifiable after a package update.",
-        "- CI requires a lower total finding count, no new High/Critical identities, no increase in combined High/Critical findings, and no known pip findings.",
+        "- CI requires a lower total finding count, no new High/Critical identities, no increase in combined High/Critical findings, and no known pip or setuptools findings.",
         "- This is a container-specific remediation check. It does not make the custom Semgrep release gate a unified decision across all security scanners.",
         "- Remaining findings require triage. A clean scan is not proof that the image is vulnerability-free.",
         "",

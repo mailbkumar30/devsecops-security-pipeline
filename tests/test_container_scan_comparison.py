@@ -27,6 +27,7 @@ def policy():
         "block_on_new_critical_or_high": True,
         "block_if_critical_high_total_increases": True,
         "require_no_pip_findings": True,
+        "require_no_setuptools_findings": True,
     }
 
 
@@ -147,3 +148,19 @@ def test_high_to_medium_severity_change_is_persistent_not_resolved():
     assert result["delta"]["resolved_high_critical_count"] == 0
     assert result["delta"]["persistent_high_critical_count"] == 1
     assert result["delta"]["introduced_high_critical_count"] == 0
+
+
+def test_comparison_blocks_if_setuptools_has_known_findings():
+    result = compare_scans(
+        baseline(),
+        current({
+            "id": "CVE-2025-47273",
+            "package": "setuptools",
+            "severity": "HIGH",
+            "class": "lang-pkgs",
+            "type": "python-pkg",
+        }),
+        policy(),
+    )
+    assert result["status"] == "FAIL"
+    assert result["checks"]["bundled_setuptools_has_no_known_vulnerabilities"] is False

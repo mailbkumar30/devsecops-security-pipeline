@@ -9,8 +9,9 @@ RUN set -eux; \
     apt-get update; \
     apt-get upgrade -y --with-new-pkgs --no-install-recommends; \
     rm -rf /var/lib/apt/lists/*; \
-    python -m pip install --no-cache-dir --upgrade "pip==26.3.1"; \
-    python -m pip --version
+    python -m pip install --no-cache-dir --upgrade "pip==26.3.1" "setuptools==84.2.1"; \
+    python -m pip --version; \
+    python -m pip show setuptools
 
 WORKDIR /app
 
