@@ -29,7 +29,7 @@ jobs:
         run: python -m pytest -q
 
   sast:
-    name: SAST - Semgrep
+    name: SAST and release security gate
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -43,29 +43,45 @@ jobs:
           python-version: "3.12"
       - name: Install pinned Semgrep CLI
         run: python -m pip install semgrep==1.189.0
-      - name: Scan repository with Semgrep
+      - name: Prepare report directory
+        run: mkdir -p reports
+      - name: Scan deployable application source for release decision
         run: |
           semgrep scan --config auto --config .semgrep/rules.yml \
-            --sarif --output semgrep.sarif .
+            --sarif --output reports/production-semgrep.sarif app/
+      - name: Scan intentionally vulnerable training fixture
+        run: |
+          semgrep scan --config .semgrep/rules.yml \
+            --sarif --output reports/lab-semgrep.sarif \
+            security_lab/vulnerable_examples.py
         continue-on-error: true
       - name: Verify lab and generate vulnerability assessment
         run: python scripts/verify_semgrep_lab.py --output-dir reports
-      - name: Upload Semgrep findings to GitHub Code Scanning
-        if: always() && hashFiles('semgrep.sarif') != ''
+      - name: Enforce release security policy
+        run: |
+          python scripts/security_gate.py \
+            --sarif reports/production-semgrep.sarif \
+            --policy security/gate-policy.json \
+            --output-dir reports/gate
+      - name: Upload production Semgrep findings to GitHub Code Scanning
+        if: always() && hashFiles('reports/production-semgrep.sarif') != ''
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
-          sarif_file: semgrep.sarif
+          sarif_file: reports/production-semgrep.sarif
         continue-on-error: true
-      - name: Upload SAST assessment and raw scan evidence
+      - name: Upload SAST, gate assessment and lab evidence
         if: always() && hashFiles('reports/vulnerability-report.md') != ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: semgrep-vulnerability-assessment
+          name: semgrep-security-assessment
           path: |
             reports/vulnerability-report.md
             reports/vulnerability-report.json
-            semgrep.sarif
-          if-no-files-found: error
+            reports/gate/gate-report.md
+            reports/gate/gate-report.json
+            reports/production-semgrep.sarif
+            reports/lab-semgrep.sarif
+          if-no-files-found: warn
           retention-days: 30
 
   secret-scan:
@@ -110,12 +126,11 @@ jobs:
   container-scan:
     name: Container image scan - Trivy
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
     steps:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build demo image
         run: docker build -t devsecops-demo:${{ github.sha }} .
       - name: Scan demo image
