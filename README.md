@@ -163,7 +163,7 @@ See the [container image SCA guide](docs/container-image-sca.md) and [container 
 
 Phase 9 uses the actual pre-remediation Trivy scan as a historical baseline. The baseline image recorded 252 findings (56 High, 89 Medium, 90 Low, 17 Unknown, and 0 Critical), including six findings against the bundled pip 25.0.1. The full High/Critical identities and pip advisories are retained in `security/container-scan-baseline.json`.
 
-The Dockerfile now uses `python:3.12-slim-trixie`, refreshes available Debian Trixie packages during the build, and upgrades pip to 26.3.1 and setuptools to 84.2.1, removes stale setuptools `.dist-info`/`.egg-info` metadata and verifies that only the selected distribution remains. CI builds with `docker build --pull`, smoke-tests `GET /health` inside the container, scans the rebuilt image, regenerates the CycloneDX SBOM, and compares findings against the saved baseline.
+The Dockerfile now uses `python:3.12-slim-trixie`, refreshes available Debian Trixie packages during the build, and upgrades pip to 26.3.1 and setuptools to 84.2.1, removes stale setuptools `.dist-info`/`.egg-info` metadata across Python library paths and verifies that only the selected distribution remains. CI builds with `docker build --pull`, smoke-tests `GET /health` inside the container, scans the rebuilt image, regenerates the CycloneDX SBOM, and compares findings against the saved baseline.
 
 The container-specific comparison fails for newly introduced High/Critical findings, an increase in combined High/Critical findings, no net reduction in total findings, or remaining known pip/setuptools findings. It does not require zero findings and does not replace the Semgrep-focused release gate.
 
