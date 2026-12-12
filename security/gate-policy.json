@@ -1,16 +1,23 @@
 {
   "policy_name": "DevSecOps Baseline Release Gate",
   "policy_version": "1.0",
-  "description": "Block releases with Critical or High findings, warn on Medium findings, and report Low findings.",
-  "blocking_severities": ["CRITICAL", "HIGH"],
-  "warning_severities": ["MEDIUM"],
-  "informational_severities": ["LOW"],
+  "description": "Block releases with Critical or High findings, warn on Medium findings, and report Low findings. API training rules for SQL injection, hardcoded authentication secrets, and broken object-level authorization are classified as High.",
+  "blocking_severities": [
+    "CRITICAL",
+    "HIGH"
+  ],
+  "warning_severities": [
+    "MEDIUM"
+  ],
+  "informational_severities": [
+    "LOW"
+  ],
   "unclassified_action": "BLOCK",
   "fail_on_warning": false,
   "score_bands": {
-    "critical_min": 9.0,
-    "high_min": 7.0,
-    "medium_min": 4.0
+    "critical_min": 9,
+    "high_min": 7,
+    "medium_min": 4
   },
   "sarif_level_mapping": {
     "error": "HIGH",
@@ -21,11 +28,16 @@
     "python-dangerous-eval": "HIGH",
     "python-shell-true": "HIGH",
     "python-unsafe-pickle": "HIGH",
-    "python-weak-md5": "MEDIUM"
+    "python-weak-md5": "MEDIUM",
+    "api-sql-injection": "HIGH",
+    "api-hardcoded-api-key": "HIGH",
+    "api-broken-object-authorization": "HIGH"
   },
   "scope": {
     "release_scan_target": "app/",
-    "excluded_training_fixtures": ["security_lab/"],
-    "note": "The deliberately vulnerable training fixture is validated separately and is not included in the release gate scan."
+    "excluded_training_fixtures": [
+      "security_lab/"
+    ],
+    "note": "The deliberately vulnerable training fixture is validated separately and is not included in the release gate scan. API vulnerable and fixed teaching fixtures are compared in a separate remediation verification and do not affect the deployable application decision."
   }
 }

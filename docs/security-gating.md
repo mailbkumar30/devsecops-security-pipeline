@@ -47,7 +47,7 @@ The unit tests use synthetic SARIF documents to exercise:
 - Unclassified result -> BLOCK.
 - Severity score boundary values.
 
-The synthetic findings are test data, not claims that the application contains those vulnerabilities.
+The synthetic findings are test data, not claims that the application contains those vulnerabilities. The API remediation lab separately scans an intentionally vulnerable fixture and a safer counterpart, requiring BLOCK before the fix and PASS after it.
 
 ## Run locally
 
@@ -74,8 +74,9 @@ semgrep scan --config auto --config .semgrep/rules.yml \
 Each CI run publishes a `semgrep-security-assessment` artifact with:
 
 - The SAST training-fixture vulnerability report (Markdown and JSON).
-- The release gate report (Markdown and JSON).
+- The production release gate report (Markdown and JSON).
 - Production-scope SARIF and training-lab SARIF evidence.
+- API remediation before/after SARIF, individual gate reports, and a Markdown/JSON comparison showing the expected BLOCK-to-PASS transition.
 
 ## Operational considerations
 

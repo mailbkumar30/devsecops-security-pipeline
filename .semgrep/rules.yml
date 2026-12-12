@@ -26,3 +26,25 @@ rules:
     severity: WARNING
     mode: search
     pattern: hashlib.md5(...)
+
+
+  - id: api-sql-injection
+    languages: [python]
+    message: "SQL query is constructed with an f-string. Use parameterized queries with bound values. CWE-89: SQL Injection."
+    severity: ERROR
+    mode: search
+    pattern-regex: '\.execute\(\s*f["\x27]'
+
+  - id: api-hardcoded-api-key
+    languages: [python]
+    message: "API authentication compares a request header with a hardcoded key. Load secrets from runtime configuration and use a safe comparison. CWE-798: Use of Hard-coded Credentials."
+    severity: ERROR
+    mode: search
+    pattern: request.headers.get("X-API-Key") == "training-only-key"
+
+  - id: api-broken-object-authorization
+    languages: [python]
+    message: "Object is retrieved by identifier without an owner/tenant authorization constraint. Enforce object-level authorization. CWE-639: Authorization Bypass Through User-Controlled Key."
+    severity: ERROR
+    mode: search
+    pattern: $DB.get_invoice($INVOICE_ID)

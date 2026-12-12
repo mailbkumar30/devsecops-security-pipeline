@@ -57,6 +57,8 @@ jobs:
         continue-on-error: true
       - name: Verify lab and generate vulnerability assessment
         run: python scripts/verify_semgrep_lab.py --output-dir reports
+      - name: Verify API findings are blocked before fix and pass after fix
+        run: python scripts/verify_api_remediation.py --output-dir reports/api-remediation
       - name: Enforce release security policy
         run: |
           python scripts/security_gate.py \
@@ -81,6 +83,7 @@ jobs:
             reports/gate/gate-report.json
             reports/production-semgrep.sarif
             reports/lab-semgrep.sarif
+            reports/api-remediation/
           if-no-files-found: warn
           retention-days: 30
 

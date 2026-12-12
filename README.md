@@ -86,6 +86,25 @@ The gate supports:
 
 Read [the release gate design](docs/security-gating.md) and [the security policy](docs/security-policy.md).
 
+
+## Phase 5: API security remediation lab
+
+The API lab demonstrates a complete static-analysis remediation cycle for three common API risks:
+
+| Rule | Risk | CWE | Policy tier |
+|---|---|---|---|
+| api-sql-injection | SQL injection | CWE-89 | HIGH / Block |
+| api-hardcoded-api-key | Hardcoded API-key authentication | CWE-798 | HIGH / Block |
+| api-broken-object-authorization | BOLA / IDOR | CWE-639 | HIGH / Block |
+
+The vulnerable specimen in security_lab/api_vulnerable.py is scanned as source text only. Its safer counterpart is security_lab/api_fixed.py. CI uses the same policy engine to verify BLOCK before remediation and PASS after remediation. The generated artifact includes before/after SARIF, gate reports, and a Markdown/JSON comparison report.
+
+The HIGH policy tier is a repository-defined training classification, not a contextual CVSS score. See the API remediation lab guide in docs/api-security-remediation-lab.md.
+
+Run the comparison locally after installing Semgrep:
+
+    python scripts/verify_api_remediation.py
+
 ## Run locally
 
 ```bash
@@ -138,14 +157,18 @@ Open the repository's **Actions** tab, select a run, and download the artifact.
 │   └── test_security_gate.py
 ├── scripts/
 │   ├── verify_semgrep_lab.py
+│   ├── verify_api_remediation.py
 │   └── security_gate.py
 ├── security/
 │   └── gate-policy.json
 ├── security_lab/
+│   ├── api_vulnerable.py
+│   └── api_fixed.py
 ├── docs/
 │   ├── architecture.md
 │   ├── security-policy.md
 │   ├── security-gating.md
+│   ├── api-security-remediation-lab.md
 │   └── vulnerability-reporting.md
 ├── Dockerfile
 ├── requirements.txt
