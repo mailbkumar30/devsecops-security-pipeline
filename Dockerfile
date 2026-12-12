@@ -5,14 +5,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # Refresh Debian stable packages in the same layer as the package-index update.
 # --with-new-pkgs permits security fixes that require additional dependencies.
+# The demo service uses only the Python standard library, so setuptools is not required at runtime.
 RUN set -eux; \
     apt-get update; \
     apt-get upgrade -y --with-new-pkgs --no-install-recommends; \
     rm -rf /var/lib/apt/lists/*; \
-    python -m pip install --no-cache-dir --upgrade "pip==26.3.1" "setuptools==84.2.1"; \
+    python -m pip install --no-cache-dir --upgrade "pip==26.3.1"; \
     python -m pip --version; \
-    python -m pip show setuptools; \
-    python -c 'import pathlib, shutil; expected = "setuptools-84.2.1.dist-info"; roots = (pathlib.Path("/usr/local/lib"), pathlib.Path("/usr/lib")); entries = [p for root in roots for pattern in ("setuptools-*.dist-info", "setuptools*.egg-info") for p in root.rglob(pattern) if p.is_dir()]; stale = [p for p in entries if p.name != expected]; [shutil.rmtree(p) for p in stale]; remaining = [p for root in roots for p in root.rglob("setuptools-*.dist-info")]; assert len(remaining) == 1 and remaining[0].name == expected, [str(p) for p in remaining]; print("Verified setuptools metadata:", remaining[0])'
+    python -c 'import pathlib, shutil; roots = (pathlib.Path("/usr/local/lib"), pathlib.Path("/usr/lib")); patterns = ("setuptools", "setuptools-*.dist-info", "setuptools*.egg-info"); entries = [p for root in roots for pattern in patterns for p in root.rglob(pattern)]; [shutil.rmtree(p) if p.is_dir() else p.unlink() for p in sorted(entries, key=lambda p: len(p.parts), reverse=True) if p.exists()]; remaining = [p for root in roots for pattern in patterns for p in root.rglob(pattern)]; assert not remaining, [str(p) for p in remaining]; print("Verified setuptools removed from runtime image")'
 
 WORKDIR /app
 

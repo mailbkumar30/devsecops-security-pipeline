@@ -38,7 +38,7 @@
     "pip_version": "26.3.1",
     "build_with_pull": true,
     "run_container_health_smoke_test": true,
-    "setuptools_version": "84.2.1"
+    "setuptools": "removed from runtime image; application uses Python standard library only"
   },
   "note": "This is a container-specific remediation comparison gate. It does not make the overall release gate a unified decision across Semgrep, Gitleaks, Python SCA, and Trivy."
 }

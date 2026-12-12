@@ -24,7 +24,7 @@ The baseline was generated from the Trivy report for commit `4c6337cbb465bb65942
 | Unknown | 17 |
 | **Total** | **252** |
 
-The 252 findings comprised 246 OS-package findings and 6 Python package findings. All six language findings were associated with pip 25.0.1. The first post-remediation scan also identified CVE-2025-47273 in bundled setuptools 70.3.0, a High-severity path-traversal issue fixed in 78.1.1 and later. The remediation now explicitly upgrades setuptools to 84.2.1, removes stale setuptools `.dist-info`/`.egg-info` entries across `/usr/local/lib` and `/usr/lib`, and verifies that only `setuptools-84.2.1.dist-info` remains. The baseline is stored in `security/container-scan-baseline.json` and is not regenerated automatically.
+The 252 findings comprised 246 OS-package findings and 6 Python package findings. All six language findings were associated with pip 25.0.1. The first post-remediation scan also identified CVE-2025-47273 in bundled setuptools 70.3.0, a High-severity path-traversal issue fixed in 78.1.1 and later. Because the demo application uses only the Python standard library, setuptools is not needed at runtime. The final remediation removes the setuptools package and its `.dist-info`/`.egg-info` metadata from `/usr/local/lib` and `/usr/lib`; the Docker build asserts that no setuptools paths remain. The baseline is stored in `security/container-scan-baseline.json` and is not regenerated automatically.
 
 ## Remediation changes
 
@@ -33,7 +33,8 @@ The Dockerfile now:
 - Uses the explicit `python:3.12-slim-trixie` base-image tag to make the Debian distribution choice clear.
 - Runs `apt-get update` followed by `apt-get upgrade --with-new-pkgs` to apply available Debian package updates from the configured Trixie repositories.
 - Removes apt package indexes in the same layer.
-- Upgrades bundled pip to the explicitly selected `26.3.1` release and bundled setuptools to `84.2.1`, without retaining package download caches. It removes stale setuptools `.dist-info` and `.egg-info` entries across the local and system Python library trees, then asserts that only `setuptools-84.2.1.dist-info` remains.
+- Upgrades bundled pip to the explicitly selected `26.3.1` release without retaining the download cache.
+- Removes setuptools entirely from the runtime image, including its package directory and `.dist-info`/`.egg-info` metadata, because the application uses only the Python standard library. The build fails if any setuptools paths remain.
 - Retains the non-root `app` user.
 
 The CI build uses `docker build --pull` so the build checks the current base-image tag rather than silently reusing a locally cached base. This improves freshness, but the tag is still mutable; digest pinning and automated base-image update review belong to the later supply-chain phase.
@@ -42,7 +43,6 @@ Official references:
 - [Docker build best practices](https://docs.docker.com/build/building/best-practices/)
 - [Python 3.12 slim Trixie image definition](https://github.com/docker-library/python/tree/master/3.12/slim-trixie)
 - [pip release history](https://pypi.org/project/pip/)
-- [setuptools 84.2.1 release](https://pypi.org/project/setuptools/84.2.1/)
 - [CVE-2025-47273 advisory and fixed version](https://github.com/advisories/GHSA-5rjg-fvgr-3xxf)
 - [Debian stable package updates](https://www.debian.org/doc/manuals/debian-faq/getting-debian)
 
@@ -55,7 +55,7 @@ CI blocks this container job when:
 - A new High finding appears.
 - The combined Critical/High finding count increases.
 - The total finding count does not decrease.
-- The bundled pip or setuptools packages still have known vulnerability findings.
+- The bundled pip still has known vulnerability findings, or setuptools is detected in the runtime image.
 
 The comparison identity is `VulnerabilityID + package + package class + package type`. Installed version and image target are excluded so an upgraded package carrying the same advisory remains classified as persistent rather than being incorrectly counted as a new issue. The saved baseline captures the full set of 56 original High/Critical identities and the six pip advisories; the current scan is additionally checked for pip and setuptools findings.
 
