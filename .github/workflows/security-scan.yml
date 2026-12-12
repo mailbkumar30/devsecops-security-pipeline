@@ -16,9 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install dependencies
@@ -36,22 +36,23 @@ jobs:
       security-events: write
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
-      - name: Run Semgrep
-        uses: semgrep/semgrep-action@v1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          config: p/default
-        continue-on-error: true
-      - name: Run repository-specific Semgrep rules
+          python-version: "3.12"
+      - name: Install pinned Semgrep CLI
+        run: python -m pip install semgrep==1.189.0
+      - name: Run Semgrep community and repository rules
         run: |
-          docker run --rm -v "$PWD:/src" semgrep/semgrep:latest \
-            semgrep scan --config .semgrep/rules.yml --sarif --output semgrep-custom.sarif /src
+          semgrep scan --config auto --config .semgrep/rules.yml \
+            --sarif --output semgrep.sarif .
         continue-on-error: true
-      - name: Upload custom Semgrep SARIF
-        if: always() && hashFiles('semgrep-custom.sarif') != ''
-        uses: github/codeql-action/upload-sarif@v3
+      - name: Upload Semgrep findings to GitHub Code Scanning
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
-          sarif_file: semgrep-custom.sarif
+          sarif_file: semgrep.sarif
         continue-on-error: true
 
   secret-scan:
@@ -59,22 +60,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout full Git history
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
 
   filesystem-scan:
     name: Filesystem and dependency scan - Trivy
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run Trivy filesystem scan
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -82,38 +87,35 @@ jobs:
           output: trivy-fs.sarif
           exit-code: "0"
           scanners: vuln,secret,misconfig
-      - name: Upload Trivy filesystem report
+      - name: Upload Trivy filesystem findings to GitHub Code Scanning
         if: always() && hashFiles('trivy-fs.sarif') != ''
-        uses: actions/upload-artifact@v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
-          name: trivy-filesystem-sarif
-          path: trivy-fs.sarif
+          sarif_file: trivy-fs.sarif
+        continue-on-error: true
 
   container-scan:
     name: Container image scan - Trivy
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build demo image
         run: docker build -t devsecops-demo:${{ github.sha }} .
       - name: Scan demo image
-        uses: aquasecurity/trivy-action@master
-        with:
-          image-ref: devsecops-demo:${{ github.sha }}
-          format: table
-          exit-code: "0"
-          severity: HIGH,CRITICAL
-      - name: Generate container SARIF report
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: devsecops-demo:${{ github.sha }}
           format: sarif
           output: trivy-image.sarif
           exit-code: "0"
-      - name: Upload container scan report
+          severity: HIGH,CRITICAL
+      - name: Upload Trivy container findings to GitHub Code Scanning
         if: always() && hashFiles('trivy-image.sarif') != ''
-        uses: actions/upload-artifact@v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
-          name: trivy-container-sarif
-          path: trivy-image.sarif
+          sarif_file: trivy-image.sarif
+        continue-on-error: true
