@@ -748,12 +748,12 @@ def write_reports(report: dict[str, Any], output_dir: Path) -> tuple[Path, Path]
         f"- Informational: **{summary['informational_count']}**",
         f"- Approved exceptions applied: **{summary['excepted_count']}**",
         "",
-        "| Scanner | Evidence status | Findings |",
+        "| Scanner / control | Evidence status | Findings / checks |",
         "|---|---|---:|",
     ]
     for scanner, item in sorted(report["scanner_summaries"].items()):
         lines.append(
-            f"| {scanner} | {item['status']} | {item['finding_count']} |"
+            f"| {scanner} | {item['status']} | {item.get('finding_count', item.get('check_count', 0))} |"
         )
 
     lines.extend(["", "## Workflow job results", "", "| Job | Result |", "|---|---|"])
