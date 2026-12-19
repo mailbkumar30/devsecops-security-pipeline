@@ -68,7 +68,7 @@ jobs:
         continue-on-error: true
       - name: Upload production Semgrep findings to GitHub Code Scanning
         if: always() && hashFiles('reports/production-semgrep.sarif') != ''
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: reports/production-semgrep.sarif
         continue-on-error: true
@@ -133,7 +133,7 @@ jobs:
           scanners: vuln,secret,misconfig
       - name: Upload Trivy filesystem findings to GitHub Code Scanning
         if: always() && hashFiles('trivy-fs.sarif') != ''
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: trivy-fs.sarif
         continue-on-error: true
@@ -190,7 +190,7 @@ jobs:
           severity: HIGH,CRITICAL
       - name: Upload Trivy container findings to GitHub Code Scanning
         if: always() && hashFiles('trivy-image.sarif') != ''
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: trivy-image.sarif
         continue-on-error: true
